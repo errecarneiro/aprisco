@@ -1,0 +1,562 @@
+<title>Aprisco Igreja</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+/* Layout: app shell — sidebar no computador, barra de abas embaixo no celular; telas como painéis de trabalho */
+:root{
+  --bg:#F3F4F9; --surface:#FFFFFF; --surface-2:#EEF0F7; --ink:#151C33; --muted:#5A6378; --line:#DFE2EC;
+  --brand:#2A3D8F; --brand-ink:#FFFFFF; --sun:#F0AE34; --sun-ink:#3A2600;
+  --good:#1D8657; --warn:#A86A12; --bad:#BE3A33;
+  --f-display:"Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --f-body:"Inter", "Segoe UI", system-ui, sans-serif;
+  --f-mono:"JetBrains Mono", ui-monospace, Consolas, monospace;
+  --r:14px; --shadow:0 1px 2px rgba(21,28,51,.06), 0 6px 20px rgba(21,28,51,.06);
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0E1322; --surface:#161D31; --surface-2:#1D2540; --ink:#E7EAF4; --muted:#9BA3B9; --line:#2A3352;
+  --brand:#93A5F2; --brand-ink:#0E1322; --sun:#F3B94B; --sun-ink:#2A1C00;
+  --good:#4CC58B; --warn:#E5AB4B; --bad:#F0827B; --shadow:0 1px 2px rgba(0,0,0,.3); color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --bg:#0E1322; --surface:#161D31; --surface-2:#1D2540; --ink:#E7EAF4; --muted:#9BA3B9; --line:#2A3352;
+  --brand:#93A5F2; --brand-ink:#0E1322; --sun:#F3B94B; --sun-ink:#2A1C00;
+  --good:#4CC58B; --warn:#E5AB4B; --bad:#F0827B; --shadow:0 1px 2px rgba(0,0,0,.3); color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.45}
+button,input,select,textarea{font:inherit;color:inherit}
+h1,h2,h3{font-family:var(--f-display);margin:0;text-wrap:balance;letter-spacing:-.01em}
+h1{font-size:1.75rem;font-weight:800}
+h2{font-size:1.15rem;font-weight:700}
+h3{font-size:1rem;font-weight:700}
+.num{font-variant-numeric:tabular-nums}
+.mono{font-family:var(--f-mono)}
+.muted{color:var(--muted)}
+.small{font-size:.82rem}
+.eyebrow{font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;font-weight:600;color:var(--muted)}
+
+.app{display:grid;grid-template-columns:240px 1fr;min-height:100%}
+.side{background:var(--surface);border-right:1px solid var(--line);padding:22px 14px;position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:22px}
+.logo{display:flex;align-items:center;gap:10px;padding:0 8px}
+.logo b{font-family:var(--f-display);font-size:1.35rem;font-weight:800}
+.logo small{display:block;font-size:.72rem;color:var(--muted)}
+.nav{display:flex;flex-direction:column;gap:2px}
+.nav button{display:flex;align-items:center;gap:12px;border:0;background:none;padding:10px 12px;border-radius:10px;cursor:pointer;text-align:left;font-weight:500;color:var(--muted)}
+.nav button:hover{background:var(--surface-2);color:var(--ink)}
+.nav button[aria-current="page"]{background:var(--brand);color:var(--brand-ink)}
+.nav svg{width:20px;height:20px;flex:none}
+.side .foot{margin-top:auto;font-size:.78rem;color:var(--muted);padding:0 8px}
+
+main{min-width:0;padding-block:28px 40px;padding-left:max(16px, env(safe-area-inset-left, 0px));padding-right:max(16px, env(safe-area-inset-right, 0px))}
+.wrap{max-width:1080px;margin:0 auto;display:flex;flex-direction:column;gap:22px}
+.head{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
+.head p{margin:4px 0 0;color:var(--muted)}
+.tabbar{display:none}
+
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:18px;box-shadow:var(--shadow);min-width:0}
+.grid{display:grid;gap:16px}
+.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.g32{grid-template-columns:3fr 2fr}
+.kpi .v{font-family:var(--f-display);font-size:2rem;font-weight:800;line-height:1.1;margin-top:6px}
+.kpi .s{font-size:.82rem;color:var(--muted);margin-top:4px}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid var(--line);background:var(--surface);padding:9px 14px;border-radius:10px;cursor:pointer;font-weight:600;white-space:nowrap}
+.btn:hover{background:var(--surface-2)}
+.btn.primary{background:var(--brand);border-color:var(--brand);color:var(--brand-ink)}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn.sun{background:var(--sun);border-color:var(--sun);color:var(--sun-ink)}
+.btn.sm{padding:6px 10px;font-size:.85rem}
+.btn:focus-visible,.nav button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,.tabbar button:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.spread{display:flex;justify-content:space-between;align-items:center;gap:10px}
+
+.pill{display:inline-flex;align-items:center;gap:5px;padding:2px 9px;border-radius:999px;font-size:.75rem;font-weight:600;white-space:nowrap}
+.pill.good{background:color-mix(in srgb,var(--good) 15%,transparent);color:var(--good)}
+.pill.bad{background:color-mix(in srgb,var(--bad) 14%,transparent);color:var(--bad)}
+.pill.warn{background:color-mix(in srgb,var(--warn) 16%,transparent);color:var(--warn)}
+.pill.info{background:color-mix(in srgb,var(--brand) 14%,transparent);color:var(--brand)}
+.pill.plain{background:var(--surface-2);color:var(--muted)}
+
+.list{display:flex;flex-direction:column}
+.item{display:flex;align-items:center;gap:12px;padding:12px 4px;border-top:1px solid var(--line);min-width:0}
+.item:first-child{border-top:0}
+.item .grow{flex:1;min-width:0}
+.item .t{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.item .d{font-size:.82rem;color:var(--muted)}
+.av{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font-weight:700;font-family:var(--f-display);flex:none;color:#fff}
+.clickable{cursor:pointer;border-radius:10px}
+.clickable:hover{background:var(--surface-2)}
+
+.search{width:100%;padding:11px 14px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 12px;cursor:pointer;font-size:.85rem;font-weight:500}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+
+.rooms{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.room{background:var(--surface-2);border-radius:12px;padding:12px}
+.room .n{font-family:var(--f-display);font-size:1.6rem;font-weight:800}
+
+.alert{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:10px;background:color-mix(in srgb,var(--bad) 10%,transparent);border:1px solid color-mix(in srgb,var(--bad) 30%,transparent)}
+.alert b{color:var(--bad)}
+
+.date{width:52px;flex:none;text-align:center;border-radius:12px;background:var(--surface-2);padding:6px 0}
+.date .dd{font-family:var(--f-display);font-size:1.35rem;font-weight:800;line-height:1}
+.date .mm{font-size:.68rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:600}
+.bar{height:8px;border-radius:99px;background:var(--surface-2);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--brand);border-radius:99px}
+.bar.in i{background:var(--good)} .bar.out i{background:var(--bad)}
+
+.money-in{color:var(--good)} .money-out{color:var(--bad)}
+
+/* Etiqueta de segurança */
+.tag{background:#fff;color:#111;border-radius:14px;border:2px dashed #C9CCD6;padding:16px;display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:center}
+.tag .code{font-family:var(--f-mono);font-weight:700;font-size:2.2rem;letter-spacing:.12em;color:#111}
+.tag .lbl{font-size:.7rem;text-transform:uppercase;letter-spacing:.1em;color:#555;font-weight:600}
+.tag .qr{background:#fff;padding:6px;border-radius:8px;line-height:0}
+.tag .qr img,.tag .qr canvas{width:120px;height:120px}
+.tag .nm{font-weight:700;font-size:1.05rem;color:#111}
+.tag .al{color:#B02A23;font-weight:700;font-size:.85rem}
+
+dialog{border:0;border-radius:18px;padding:0;background:var(--surface);color:var(--ink);width:min(560px,calc(100vw - 24px));max-height:calc(100vh - 40px);box-shadow:0 20px 60px rgba(0,0,0,.35)}
+dialog::backdrop{background:rgba(10,14,28,.55)}
+.dlg{padding:20px;display:flex;flex-direction:column;gap:14px}
+.form{display:grid;gap:12px}
+.form label{display:grid;gap:5px;font-size:.85rem;font-weight:600}
+.form input,.form select,.form textarea{padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);font-weight:400}
+.f2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.codein{font-family:var(--f-mono);font-size:1.8rem;letter-spacing:.3em;text-transform:uppercase;text-align:center;padding:12px;border:2px solid var(--line);border-radius:12px;background:var(--bg);width:100%}
+
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(24px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:600;z-index:50;box-shadow:var(--shadow)}
+.demo{font-size:.75rem;padding:3px 9px;border-radius:999px;background:color-mix(in srgb,var(--sun) 25%,transparent);color:var(--ink);font-weight:600}
+.empty{padding:22px;text-align:center;color:var(--muted)}
+.parent-hero{background:var(--brand);color:var(--brand-ink);border-radius:var(--r);padding:20px}
+.parent-hero .eyebrow{color:inherit;opacity:.8}
+
+@media (max-width: 900px){
+  .g4{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .g32,.g2{grid-template-columns:1fr}
+  .rooms{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width: 760px){
+  .app{grid-template-columns:1fr}
+  .side{display:none}
+  main{padding-block:18px calc(96px + env(safe-area-inset-bottom,0px))}
+  h1{font-size:1.45rem}
+  .tabbar{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;left:0;right:0;bottom:0;background:var(--surface);border-top:1px solid var(--line);padding:6px max(6px, env(safe-area-inset-left,0px)) calc(6px + env(safe-area-inset-bottom,0px)) max(6px, env(safe-area-inset-right,0px));z-index:20}
+  .tabbar button{border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:.68rem;font-weight:600;color:var(--muted);padding:6px 0;border-radius:10px;cursor:pointer}
+  .tabbar button[aria-current="page"]{color:var(--brand)}
+  .tabbar svg{width:22px;height:22px}
+  .f2{grid-template-columns:1fr}
+  .tag{grid-template-columns:1fr;justify-items:center;text-align:center}
+}
+@media (prefers-reduced-motion: no-preference){
+  .view{animation:fade .18s ease-out}
+  @keyframes fade{from{opacity:.4;transform:translateY(4px)}to{opacity:1;transform:none}}
+}
+</style>
+
+<div class="app">
+  <aside class="side">
+    <div class="logo">
+      <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="10" fill="var(--brand)"/><path d="M8 24V15l9-6 9 6v9" fill="none" stroke="var(--brand-ink)" stroke-width="2.4" stroke-linejoin="round"/><path d="M14 24v-5h6v5" fill="none" stroke="var(--sun)" stroke-width="2.4"/></svg>
+      <div><b>Aprisco</b><small>Gestão da igreja</small></div>
+    </div>
+    <nav class="nav" id="nav"></nav>
+    <div class="foot">Igreja Batista Esperança<br>Protótipo com dados de exemplo</div>
+  </aside>
+  <main><div class="wrap" id="view"></div></main>
+  <nav class="tabbar" id="tabbar"></nav>
+</div>
+<dialog id="dlg"><div class="dlg" id="dlgBody"></div></dialog>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+const ICONS = {
+  home:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>',
+  kids:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="7" r="3"/><circle cx="17" cy="9" r="2.3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M14.5 14.5c.8-.3 1.6-.5 2.5-.5 2.5 0 4 1.8 4 4.5"/></svg>',
+  check:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3M21 14v.01M14 21h3M20 18v3"/></svg>',
+  cal:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
+  money:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2" y="6" width="20" height="13" rx="2"/><circle cx="12" cy="12.5" r="2.8"/><path d="M6 10v.01M18 15v.01"/></svg>',
+  parent:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M10 18h4"/><rect x="9" y="7" width="6" height="6" rx="1"/></svg>'
+};
+const VIEWS = [
+  {id:'inicio',  label:'Início',     icon:'home'},
+  {id:'criancas',label:'Crianças',   icon:'kids'},
+  {id:'checkin', label:'Check-in',   icon:'check'},
+  {id:'eventos', label:'Agenda',     icon:'cal'},
+  {id:'financeiro',label:'Financeiro',icon:'money'},
+  {id:'pais',    label:'Área dos pais',icon:'parent'}
+];
+const TODAY = new Date(2026,11,1);
+const SESSION = 'Culto da Família · terça 19h30';
+const COLORS = ['#2A3D8F','#1D8657','#B45309','#7C3AED','#BE3A33','#0E7490','#9D174D','#4D7C0F'];
+
+const brl = v => v.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => Math.random().toString(36).slice(2,9);
+const MESES = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+const MESES_L = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+const parseD = s => { const [y,m,d] = s.split('-').map(Number); return new Date(y,m-1,d); };
+const fmtD = s => { const d = parseD(s); return `${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}/${d.getFullYear()}`; };
+function idade(nasc){ const n = parseD(nasc); let a = TODAY.getFullYear()-n.getFullYear(); if (TODAY < new Date(TODAY.getFullYear(), n.getMonth(), n.getDate())) a--; return a; }
+function sala(a){ return a <= 2 ? 'Berçário' : a <= 5 ? 'Maternal' : a <= 8 ? 'Juniores' : 'Pré-adolescentes'; }
+const SALAS = ['Berçário','Maternal','Juniores','Pré-adolescentes'];
+const iniciais = n => n.split(' ').filter(Boolean).slice(0,2).map(p=>p[0]).join('').toUpperCase();
+function novoCodigo(){ const A='ACDEFHJKLMNPRTUVWXY34679'; let c; do { c = Array.from({length:4},()=>A[Math.floor(Math.random()*A.length)]).join(''); } while (state.checkins.some(k=>k.code===c && !k.saida)); return c; }
+
+function seed(){
+  const children = [
+    {nome:'Laura Mendes Ribeiro', nasc:'2020-03-14', alergias:'Amendoim', obs:'Usa bombinha de asma na mochila', resp:[{nome:'Carla Mendes',par:'Mãe',tel:'(11) 98821-4410'},{nome:'Paulo Ribeiro',par:'Pai',tel:'(11) 97730-1122'}]},
+    {nome:'Davi Oliveira Santos', nasc:'2018-07-02', alergias:'', obs:'', resp:[{nome:'Juliana Oliveira',par:'Mãe',tel:'(11) 99104-3387'}]},
+    {nome:'Sofia Almeida Costa', nasc:'2024-01-20', alergias:'Lactose', obs:'Trazer fralda extra', resp:[{nome:'Fernanda Almeida',par:'Mãe',tel:'(11) 98450-7765'},{nome:'Rita Costa',par:'Avó',tel:'(11) 3344-2210'}]},
+    {nome:'Miguel Ferreira Lima', nasc:'2016-11-09', alergias:'', obs:'', resp:[{nome:'André Ferreira',par:'Pai',tel:'(11) 99671-0098'}]},
+    {nome:'Helena Souza Prado', nasc:'2021-05-28', alergias:'Corante vermelho', obs:'', resp:[{nome:'Patrícia Souza',par:'Mãe',tel:'(11) 98112-5540'}]},
+    {nome:'Arthur Carvalho Nunes', nasc:'2019-09-17', alergias:'', obs:'Tímido nos primeiros minutos', resp:[{nome:'Carla Mendes',par:'Madrinha',tel:'(11) 98821-4410'},{nome:'Bruno Carvalho',par:'Pai',tel:'(11) 97455-0021'}]},
+    {nome:'Valentina Rocha Dias', nasc:'2015-02-11', alergias:'', obs:'', resp:[{nome:'Marcos Rocha',par:'Pai',tel:'(11) 99233-8871'}]},
+    {nome:'Gabriel Martins Teixeira', nasc:'2023-08-05', alergias:'Ovo', obs:'', resp:[{nome:'Aline Martins',par:'Mãe',tel:'(11) 98007-6643'}]},
+    {nome:'Alice Barbosa Freitas', nasc:'2017-04-23', alergias:'', obs:'', resp:[{nome:'Juliana Oliveira',par:'Tia',tel:'(11) 99104-3387'},{nome:'Tiago Barbosa',par:'Pai',tel:'(11) 97661-4402'}]},
+    {nome:'Pedro Henrique Lopes', nasc:'2022-12-01', alergias:'', obs:'Faz aniversário hoje!', resp:[{nome:'Simone Lopes',par:'Mãe',tel:'(11) 98330-1907'}]}
+  ].map((c,i)=>({id:'c'+i, cor:COLORS[i%COLORS.length], ...c}));
+  const ck = (i,code,hora) => ({id:uid(), childId:'c'+i, code, sala:sala(idade(children[i].nasc)), hora, saida:null, por:''});
+  const checkins = [ck(0,'K7RA','19:12'), ck(2,'M4TE','19:15'), ck(3,'HX9P','19:18'), ck(5,'D3WC','19:21'), ck(7,'LU6F','19:26')];
+  const events = [
+    {titulo:'Ensaio da Cantata de Natal', data:'2026-12-05', hora:'15:00', local:'Templo', tipo:'Ensaio', vagas:40, inscritos:31},
+    {titulo:'Culto de Santa Ceia', data:'2026-12-06', hora:'10:00', local:'Templo', tipo:'Culto', vagas:0, inscritos:0},
+    {titulo:'Festa de Natal das Crianças', data:'2026-12-13', hora:'16:00', local:'Salão social', tipo:'Kids', vagas:80, inscritos:64},
+    {titulo:'Cantata de Natal', data:'2026-12-20', hora:'19:00', local:'Templo', tipo:'Culto', vagas:0, inscritos:0},
+    {titulo:'Culto da Virada', data:'2026-12-31', hora:'22:00', local:'Templo', tipo:'Culto', vagas:0, inscritos:0},
+    {titulo:'Acampamento Kids 2027', data:'2027-01-16', hora:'08:00', local:'Sítio Recanto Verde', tipo:'Kids', vagas:50, inscritos:22}
+  ].map(e=>({id:uid(), ...e}));
+  const L = (data,desc,cat,tipo,valor) => ({id:uid(),data,desc,cat,tipo,valor});
+  const fin = [
+    L('2026-11-02','Dízimos — culto de domingo','Dízimos','in',6840), L('2026-11-02','Ofertas — culto de domingo','Ofertas','in',1265.5),
+    L('2026-11-05','Conta de energia','Contas fixas','out',812.4), L('2026-11-06','Aluguel do salão social','Aluguel','out',2400),
+    L('2026-11-09','Dízimos — culto de domingo','Dízimos','in',7215), L('2026-11-09','Ofertas — culto de domingo','Ofertas','in',1104),
+    L('2026-11-12','Material do ministério infantil','Ministério Kids','out',486.9), L('2026-11-15','Oferta missionária','Missões','in',2350),
+    L('2026-11-16','Dízimos — culto de domingo','Dízimos','in',6590), L('2026-11-16','Ofertas — culto de domingo','Ofertas','in',980),
+    L('2026-11-18','Envio para missionário (Moçambique)','Missões','out',2000), L('2026-11-20','Conta de água','Contas fixas','out',214.3),
+    L('2026-11-23','Dízimos — culto de domingo','Dízimos','in',7020), L('2026-11-23','Ofertas — culto de domingo','Ofertas','in',1342),
+    L('2026-11-25','Lanche das crianças (mês)','Ministério Kids','out',360), L('2026-11-28','Manutenção do som','Manutenção','out',950),
+    L('2026-11-30','Dízimos — culto de domingo','Dízimos','in',6705), L('2026-11-30','Ofertas — culto de domingo','Ofertas','in',1188),
+    L('2026-12-01','Decoração de Natal','Eventos','out',620)
+  ];
+  return {children, checkins, events, fin};
+}
+
+const KEY = 'aprisco-demo-v1';
+let state;
+try { state = JSON.parse(localStorage.getItem(KEY)) || seed(); } catch(e){ state = seed(); }
+function save(){ try { localStorage.setItem(KEY, JSON.stringify(state)); } catch(e){} }
+
+const ui = { view:'inicio', q:'', salaF:'Todas', mes:'2026-11', pai:'Carla Mendes', ckQ:'' };
+const child = id => state.children.find(c=>c.id===id);
+const ativos = () => state.checkins.filter(k=>!k.saida);
+
+function toast(msg){ const t = document.getElementById('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast._t); toast._t = setTimeout(()=>t.hidden=true, 2400); }
+
+function avatar(c, size){ return `<div class="av" style="background:${c.cor}${size?`;width:${size}px;height:${size}px;font-size:${size/2.6}px`:''}">${esc(iniciais(c.nome))}</div>`; }
+
+/* ---------- Navegação ---------- */
+function renderNav(){
+  document.getElementById('nav').innerHTML = VIEWS.map(v=>`<button data-go="${v.id}" ${ui.view===v.id?'aria-current="page"':''}>${ICONS[v.icon]}${v.label}</button>`).join('');
+  document.getElementById('tabbar').innerHTML = VIEWS.filter(v=>v.id!=='pais').map(v=>`<button data-go="${v.id}" ${ui.view===v.id?'aria-current="page"':''}>${ICONS[v.icon]}${v.label==='Financeiro'?'Caixa':v.label}</button>`).join('');
+}
+function go(v){ ui.view = v; render(); window.scrollTo(0,0); }
+function render(){
+  renderNav();
+  const el = document.getElementById('view');
+  el.innerHTML = `<div class="view wrap">${({inicio:vInicio, criancas:vCriancas, checkin:vCheckin, eventos:vEventos, financeiro:vFin, pais:vPais})[ui.view]()}</div>`;
+  if (ui.view==='pais') mountQRs();
+}
+
+/* ---------- Início ---------- */
+function vInicio(){
+  const at = ativos();
+  const alerg = at.map(k=>child(k.childId)).filter(c=>c.alergias);
+  const prox = state.events.filter(e=>parseD(e.data)>=TODAY).sort((a,b)=>a.data.localeCompare(b.data));
+  const mes = state.fin.filter(f=>f.data.startsWith('2026-11'));
+  const ent = mes.filter(f=>f.tipo==='in').reduce((s,f)=>s+f.valor,0), sai = mes.filter(f=>f.tipo==='out').reduce((s,f)=>s+f.valor,0);
+  const aniv = state.children.filter(c=>{const d=parseD(c.nasc); return d.getMonth()===TODAY.getMonth();});
+  return `
+  <div class="head"><div><span class="demo">Dados de exemplo</span><h1 style="margin-top:8px">Boa noite, Pastora Márcia</h1><p>${SESSION} · ${at.length} crianças nas salas agora</p></div>
+    <div class="row"><button class="btn" data-go="pais">${ICONS.parent.replace('<svg','<svg width="18" height="18"')} Ver como pai</button><button class="btn primary" data-act="novo-checkin">+ Fazer check-in</button></div></div>
+  <div class="grid g4">
+    <div class="card kpi"><div class="eyebrow">Nas salas agora</div><div class="v num">${at.length}</div><div class="s">de ${state.children.length} crianças cadastradas</div></div>
+    <div class="card kpi"><div class="eyebrow">Com alergia presentes</div><div class="v num" style="color:${alerg.length?'var(--bad)':'inherit'}">${alerg.length}</div><div class="s">${alerg.length?'Avise as professoras':'Nenhum alerta'}</div></div>
+    <div class="card kpi"><div class="eyebrow">Próximo evento</div><div class="v" style="font-size:1.15rem;margin-top:10px">${esc(prox[0]?.titulo||'—')}</div><div class="s">${prox[0]?fmtD(prox[0].data)+' · '+prox[0].hora:''}</div></div>
+    <div class="card kpi"><div class="eyebrow">Saldo de novembro</div><div class="v num ${ent-sai>=0?'money-in':'money-out'}" style="font-size:1.6rem">${brl(ent-sai)}</div><div class="s">${brl(ent)} entraram</div></div>
+  </div>
+  <div class="grid g32">
+    <div class="card"><div class="spread" style="margin-bottom:12px"><h2>Salas do culto de hoje</h2><button class="btn sm" data-go="checkin">Abrir check-in</button></div>
+      <div class="rooms">${SALAS.map(s=>{const n=at.filter(k=>k.sala===s).length;return `<div class="room"><div class="eyebrow">${s}</div><div class="n num">${n}</div><div class="small muted">${n===1?'criança':'crianças'}</div></div>`;}).join('')}</div>
+      ${alerg.length?`<div style="display:grid;gap:8px;margin-top:14px">${alerg.map(c=>`<div class="alert"><span>⚠</span><div><b>${esc(c.nome.split(' ')[0])}</b> · ${sala(idade(c.nasc))} — alergia a <b>${esc(c.alergias)}</b></div></div>`).join('')}</div>`:''}
+    </div>
+    <div class="card"><div class="spread" style="margin-bottom:6px"><h2>Agenda</h2><button class="btn sm" data-go="eventos">Ver tudo</button></div>
+      <div class="list">${prox.slice(0,4).map(evItem).join('')}</div></div>
+  </div>
+  ${aniv.length?`<div class="card"><h2 style="margin-bottom:8px">Aniversariantes de dezembro</h2><div class="list">${aniv.map(c=>`<div class="item clickable" data-act="ficha" data-id="${c.id}">${avatar(c)}<div class="grow"><div class="t">${esc(c.nome)}</div><div class="d">${fmtD(c.nasc).slice(0,5)} · faz ${idade(c.nasc)+(parseD(c.nasc).getDate()>TODAY.getDate()?1:0)} anos</div></div></div>`).join('')}</div></div>`:''}`;
+}
+
+/* ---------- Crianças ---------- */
+function vCriancas(){
+  const q = ui.q.toLowerCase();
+  const presentes = new Set(ativos().map(k=>k.childId));
+  const lista = state.children.filter(c=>(ui.salaF==='Todas'||sala(idade(c.nasc))===ui.salaF) && (c.nome.toLowerCase().includes(q) || c.resp.some(r=>r.nome.toLowerCase().includes(q)))).sort((a,b)=>a.nome.localeCompare(b.nome));
+  return `
+  <div class="head"><div><h1>Crianças</h1><p>${state.children.length} cadastradas · busque pelo nome da criança ou do responsável</p></div><button class="btn primary" data-act="nova-crianca">+ Cadastrar criança</button></div>
+  <input class="search" id="q" placeholder="Buscar criança ou responsável…" value="${esc(ui.q)}" autocomplete="off">
+  <div class="chips">${['Todas',...SALAS].map(s=>`<button class="chip" data-act="salaF" data-v="${s}" aria-pressed="${ui.salaF===s}">${s}</button>`).join('')}</div>
+  <div class="card" style="padding:8px 14px"><div class="list">${lista.length?lista.map(c=>`
+    <div class="item clickable" data-act="ficha" data-id="${c.id}">${avatar(c)}
+      <div class="grow"><div class="t">${esc(c.nome)}</div><div class="d">${idade(c.nasc)} anos · ${sala(idade(c.nasc))} · ${esc(c.resp.map(r=>r.nome.split(' ')[0]).join(', '))}</div></div>
+      <div class="row" style="justify-content:flex-end">${c.alergias?`<span class="pill bad">Alergia</span>`:''}${presentes.has(c.id)?`<span class="pill good">Na sala</span>`:''}</div>
+    </div>`).join(''):'<div class="empty">Nenhuma criança encontrada.</div>'}</div></div>`;
+}
+function ficha(id){
+  const c = child(id), a = idade(c.nasc), k = ativos().find(k=>k.childId===id);
+  const hist = state.checkins.filter(x=>x.childId===id).length;
+  openDlg(`
+    <div class="row">${avatar(c,56)}<div class="grow" style="min-width:0"><h2>${esc(c.nome)}</h2><div class="muted small">${a} anos · nasceu em ${fmtD(c.nasc)} · ${sala(a)}</div></div></div>
+    <div class="row">${k?`<span class="pill good">Na sala desde ${k.hora}</span>`:`<span class="pill plain">Fora do culto</span>`}<span class="pill info">${hist} presenças registradas</span></div>
+    ${c.alergias?`<div class="alert"><span>⚠</span><div>Alergia a <b>${esc(c.alergias)}</b></div></div>`:''}
+    ${c.obs?`<div><div class="eyebrow">Observações</div><div>${esc(c.obs)}</div></div>`:''}
+    <div><div class="eyebrow" style="margin-bottom:4px">Autorizados a buscar</div><div class="list">${c.resp.map(r=>`<div class="item"><div class="grow"><div class="t">${esc(r.nome)}</div><div class="d">${esc(r.par)}</div></div><span class="mono small" style="user-select:all">${esc(r.tel)}</span></div>`).join('')}</div></div>
+    <div class="row" style="justify-content:flex-end"><button class="btn" data-close>Fechar</button>${k?`<button class="btn" data-act="checkout" data-id="${k.id}">Fazer saída</button>`:`<button class="btn primary" data-act="fazer-checkin" data-id="${c.id}">Fazer check-in</button>`}</div>`);
+}
+function novaCrianca(){
+  openDlg(`<h2>Cadastrar criança</h2>
+  <form class="form" id="fCrianca">
+    <label>Nome completo<input id="nc-nome" required></label>
+    <div class="f2"><label>Data de nascimento<input id="nc-nasc" type="date" required max="2026-12-01"></label><label>Alergias<input id="nc-al" placeholder="Deixe vazio se não tiver"></label></div>
+    <label>Observações<textarea id="nc-obs" rows="2" placeholder="Remédios, cuidados, necessidades especiais"></textarea></label>
+    <div class="eyebrow">Responsável principal</div>
+    <div class="f2"><label>Nome<input id="nc-rn" required></label><label>Parentesco<select id="nc-rp"><option>Mãe</option><option>Pai</option><option>Avó</option><option>Avô</option><option>Tia</option><option>Tio</option><option>Outro</option></select></label></div>
+    <label>Telefone (WhatsApp)<input id="nc-rt" inputmode="tel" placeholder="(11) 90000-0000" required></label>
+    <div class="row" style="justify-content:flex-end"><button type="button" class="btn" data-close>Cancelar</button><button class="btn primary">Salvar cadastro</button></div>
+  </form>`);
+  document.getElementById('fCrianca').addEventListener('submit', e=>{
+    e.preventDefault();
+    const c = {id:'c'+uid(), cor:COLORS[state.children.length%COLORS.length], nome:val('nc-nome'), nasc:val('nc-nasc'), alergias:val('nc-al'), obs:val('nc-obs'), resp:[{nome:val('nc-rn'),par:val('nc-rp'),tel:val('nc-rt')}]};
+    state.children.push(c); save(); closeDlg(); toast(`${c.nome.split(' ')[0]} cadastrada`); render();
+  });
+}
+const val = id => document.getElementById(id).value.trim();
+
+/* ---------- Check-in ---------- */
+function vCheckin(){
+  const at = ativos().sort((a,b)=>b.hora.localeCompare(a.hora));
+  const saidas = state.checkins.filter(k=>k.saida).slice(-5).reverse();
+  return `
+  <div class="head"><div><h1>Check-in e saída</h1><p>${SESSION}</p></div>
+    <div class="row"><button class="btn sun" data-act="saida-codigo">Saída com código</button><button class="btn primary" data-act="novo-checkin">+ Check-in</button></div></div>
+  <div class="grid g32">
+    <div class="card"><div class="spread" style="margin-bottom:6px"><h2>Nas salas agora · <span class="num">${at.length}</span></h2></div>
+      ${SALAS.map(s=>{const ks=at.filter(k=>k.sala===s); if(!ks.length) return ''; return `<div style="margin-top:12px"><div class="eyebrow">${s} · ${ks.length}</div><div class="list">${ks.map(k=>{const c=child(k.childId);return `
+        <div class="item">${avatar(c)}<div class="grow"><div class="t">${esc(c.nome)}</div><div class="d">Entrou ${k.hora} · etiqueta <span class="mono">${k.code}</span></div></div>
+        ${c.alergias?`<span class="pill bad">${esc(c.alergias)}</span>`:''}<button class="btn sm" data-act="checkout" data-id="${k.id}">Saída</button></div>`;}).join('')}</div></div>`;}).join('') || '<div class="empty">Nenhuma criança nas salas. Use “+ Check-in” quando os pais chegarem.</div>'}
+    </div>
+    <div class="grid" style="align-content:start">
+      <div class="card"><h2 style="margin-bottom:6px">Como funciona</h2>
+        <div class="list small">
+          <div class="item"><span class="pill info">1</span><div class="grow">Na chegada, faça o check-in. O sistema escolhe a sala pela idade e gera um código de 4 letras.</div></div>
+          <div class="item"><span class="pill info">2</span><div class="grow">A etiqueta vai na criança. O mesmo código e o QR aparecem no celular do responsável.</div></div>
+          <div class="item"><span class="pill info">3</span><div class="grow">Na saída, o responsável mostra o QR ou fala o código. A criança só sai com o código certo.</div></div>
+        </div></div>
+      <div class="card"><h2 style="margin-bottom:6px">Últimas saídas</h2>
+        <div class="list">${saidas.length?saidas.map(k=>{const c=child(k.childId);return `<div class="item"><div class="grow"><div class="t">${esc(c.nome.split(' ')[0])}</div><div class="d">Saiu ${k.saida} com ${esc(k.por)}</div></div><span class="pill good">Entregue</span></div>`;}).join(''):'<div class="empty small">Ninguém saiu ainda.</div>'}</div></div>
+    </div>
+  </div>`;
+}
+function novoCheckin(){
+  const dentro = new Set(ativos().map(k=>k.childId));
+  const draw = () => {
+    const q = ui.ckQ.toLowerCase();
+    const l = state.children.filter(c=>!dentro.has(c.id) && (c.nome.toLowerCase().includes(q)||c.resp.some(r=>r.nome.toLowerCase().includes(q)))).sort((a,b)=>a.nome.localeCompare(b.nome));
+    document.getElementById('ckList').innerHTML = l.length ? l.map(c=>`<div class="item clickable" data-act="fazer-checkin" data-id="${c.id}">${avatar(c)}<div class="grow"><div class="t">${esc(c.nome)}</div><div class="d">${idade(c.nasc)} anos → ${sala(idade(c.nasc))}</div></div>${c.alergias?'<span class="pill bad">Alergia</span>':''}</div>`).join('') : '<div class="empty">Todas as crianças encontradas já estão nas salas.</div>';
+  };
+  ui.ckQ='';
+  openDlg(`<h2>Check-in</h2><p class="muted small" style="margin:0">Toque na criança que está chegando.</p>
+    <input class="search" id="ckq" placeholder="Nome da criança ou do responsável…" autocomplete="off">
+    <div class="list" id="ckList" style="max-height:50vh;overflow:auto"></div>
+    <div class="row" style="justify-content:space-between"><button class="btn" data-act="nova-crianca">Criança nova? Cadastrar</button><button class="btn" data-close>Fechar</button></div>`);
+  draw();
+  const i = document.getElementById('ckq'); i.addEventListener('input',()=>{ui.ckQ=i.value;draw();}); i.focus();
+}
+function fazerCheckin(id){
+  if (ativos().some(k=>k.childId===id)) return;
+  const c = child(id), now = new Date();
+  const k = {id:uid(), childId:id, code:novoCodigo(), sala:sala(idade(c.nasc)), hora:`${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`, saida:null, por:''};
+  state.checkins.push(k); save(); render();
+  openDlg(`<div class="spread"><h2>Check-in feito</h2><span class="pill good">${k.sala}</span></div>
+    ${etiqueta(k)}
+    <p class="small muted" style="margin:0">Cole a etiqueta na criança. ${esc(c.resp[0].nome)} recebe o mesmo código no app (Área dos pais).</p>
+    <div class="row" style="justify-content:flex-end"><button class="btn" data-act="novo-checkin">Próxima criança</button><button class="btn primary" data-close>Concluir</button></div>`);
+  qr(document.querySelector('#dlgBody .qr'), k);
+}
+function etiqueta(k){
+  const c = child(k.childId);
+  return `<div class="tag"><div class="qr"></div><div><div class="lbl">Código de retirada</div><div class="code">${k.code}</div><div class="nm">${esc(c.nome)}</div><div style="font-size:.85rem;color:#444">${k.sala} · entrada ${k.hora}</div>${c.alergias?`<div class="al">ALERGIA: ${esc(c.alergias.toUpperCase())}</div>`:''}</div></div>`;
+}
+function qr(el, k){
+  if (!el) return;
+  if (window.QRCode){ try { new QRCode(el, {text:`APRISCO:${k.code}:${k.childId}`, width:240, height:240, colorDark:'#111111', colorLight:'#ffffff', correctLevel:QRCode.CorrectLevel.M}); return; } catch(e){} }
+  el.innerHTML = `<div style="width:120px;height:120px;display:grid;place-items:center;font-family:var(--f-mono);font-size:1.5rem;color:#111;border:1px solid #ccc;border-radius:6px">${k.code}</div>`;
+}
+function saidaCodigo(prefill){
+  openDlg(`<h2>Saída da criança</h2><p class="muted small" style="margin:0">Peça o código ao responsável (está na etiqueta dos pais e no app). Em uso real, o celular da equipe lê o QR pela câmera.</p>
+    <input class="codein" id="codein" maxlength="4" autocomplete="off" placeholder="····" value="">
+    <div id="codeRes"></div>
+    <div class="row" style="justify-content:flex-end"><button class="btn" data-close>Cancelar</button></div>`);
+  const i = document.getElementById('codein');
+  const check = () => {
+    const v = i.value.toUpperCase(); const r = document.getElementById('codeRes');
+    if (v.length<4){ r.innerHTML=''; return; }
+    const k = ativos().find(k=>k.code===v);
+    if (!k){ r.innerHTML = `<div class="alert"><span>✕</span><div><b>Código não encontrado.</b> Confira com o responsável. A criança não deve ser entregue sem o código.</div></div>`; return; }
+    const c = child(k.childId);
+    if (prefill && k.id!==prefill){ r.innerHTML = `<div class="alert"><span>✕</span><div><b>Esse código é de outra criança</b> (${esc(c.nome.split(' ')[0])}). Não entregue.</div></div>`; return; }
+    r.innerHTML = `<div class="card" style="box-shadow:none;display:grid;gap:10px"><div class="row">${avatar(c)}<div class="grow"><div class="t" style="font-weight:700">${esc(c.nome)}</div><div class="small muted">${k.sala} · entrou ${k.hora}</div></div><span class="pill good">Código confere</span></div>
+      <label class="form" style="gap:5px;font-weight:600;font-size:.85rem">Quem está buscando<select id="quem" style="padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg)">${c.resp.map(r=>`<option>${esc(r.nome)} (${esc(r.par)})</option>`).join('')}</select></label>
+      <button class="btn primary" data-act="confirmar-saida" data-id="${k.id}">Confirmar entrega</button></div>`;
+  };
+  i.addEventListener('input', check); i.focus();
+}
+function confirmarSaida(id){
+  const k = state.checkins.find(x=>x.id===id), now = new Date();
+  k.saida = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+  k.por = (document.getElementById('quem')?.value || '').replace(/ \(.*\)$/,'');
+  save(); closeDlg(); toast(`${child(k.childId).nome.split(' ')[0]} entregue a ${k.por}`); render();
+}
+
+/* ---------- Eventos ---------- */
+function evItem(e){
+  const d = parseD(e.data); const pct = e.vagas ? Math.round(e.inscritos/e.vagas*100) : 0;
+  return `<div class="item"><div class="date"><div class="dd num">${d.getDate()}</div><div class="mm">${MESES[d.getMonth()]}</div></div>
+    <div class="grow"><div class="t">${esc(e.titulo)}</div><div class="d">${e.hora} · ${esc(e.local)}</div>
+    ${e.vagas?`<div class="row" style="gap:8px;margin-top:6px;flex-wrap:nowrap"><div class="bar" style="flex:1"><i style="width:${Math.min(pct,100)}%"></i></div><span class="small muted num">${e.inscritos}/${e.vagas}</span></div>`:''}</div></div>`;
+}
+function vEventos(){
+  const fut = state.events.filter(e=>parseD(e.data)>=TODAY).sort((a,b)=>a.data.localeCompare(b.data));
+  const porMes = {};
+  fut.forEach(e=>{ const d=parseD(e.data); const k=`${MESES_L[d.getMonth()]} ${d.getFullYear()}`; (porMes[k]=porMes[k]||[]).push(e); });
+  const tipoPill = t => ({Culto:'info',Kids:'good',Ensaio:'warn'})[t]||'plain';
+  return `
+  <div class="head"><div><h1>Agenda</h1><p>${fut.length} eventos programados</p></div><button class="btn primary" data-act="novo-evento">+ Novo evento</button></div>
+  ${Object.entries(porMes).map(([m,es])=>`<div class="card"><h2 style="margin-bottom:6px">${m}</h2><div class="list">${es.map(e=>{
+    const d=parseD(e.data); const cheio = e.vagas && e.inscritos>=e.vagas;
+    return `<div class="item"><div class="date"><div class="dd num">${d.getDate()}</div><div class="mm">${MESES[d.getMonth()]}</div></div>
+      <div class="grow"><div class="row" style="gap:8px"><span class="t">${esc(e.titulo)}</span><span class="pill ${tipoPill(e.tipo)}">${esc(e.tipo)}</span></div>
+      <div class="d">${['dom','seg','ter','qua','qui','sex','sáb'][d.getDay()]} · ${e.hora} · ${esc(e.local)}${e.vagas?` · <span class="num">${e.inscritos} de ${e.vagas} inscritos</span>`:' · aberto a todos'}</div>
+      ${e.vagas?`<div class="bar" style="margin-top:6px;max-width:320px"><i style="width:${Math.min(100,e.inscritos/e.vagas*100)}%"></i></div>`:''}</div>
+      ${e.vagas?(cheio?'<span class="pill bad">Lotado</span>':`<button class="btn sm" data-act="inscrever" data-id="${e.id}">+ Inscrição</button>`):''}</div>`;}).join('')}</div></div>`).join('')}`;
+}
+function novoEvento(){
+  openDlg(`<h2>Novo evento</h2><form class="form" id="fEv">
+    <label>Nome do evento<input id="ne-t" required placeholder="Ex.: Retiro de jovens"></label>
+    <div class="f2"><label>Data<input id="ne-d" type="date" required min="2026-12-01"></label><label>Horário<input id="ne-h" type="time" required value="19:00"></label></div>
+    <div class="f2"><label>Local<input id="ne-l" value="Templo"></label><label>Tipo<select id="ne-tp"><option>Culto</option><option>Kids</option><option>Ensaio</option><option>Reunião</option><option>Retiro</option></select></label></div>
+    <label>Vagas (0 = sem inscrição)<input id="ne-v" type="number" min="0" value="0"></label>
+    <div class="row" style="justify-content:flex-end"><button type="button" class="btn" data-close>Cancelar</button><button class="btn primary">Criar evento</button></div></form>`);
+  document.getElementById('fEv').addEventListener('submit', e=>{ e.preventDefault();
+    state.events.push({id:uid(), titulo:val('ne-t'), data:val('ne-d'), hora:val('ne-h'), local:val('ne-l'), tipo:val('ne-tp'), vagas:+val('ne-v')||0, inscritos:0});
+    save(); closeDlg(); toast('Evento criado'); render(); });
+}
+
+/* ---------- Financeiro ---------- */
+function vFin(){
+  const meses = [...new Set(state.fin.map(f=>f.data.slice(0,7)))].sort().reverse();
+  const l = state.fin.filter(f=>f.data.startsWith(ui.mes)).sort((a,b)=>b.data.localeCompare(a.data));
+  const ent = l.filter(f=>f.tipo==='in').reduce((s,f)=>s+f.valor,0), sai = l.filter(f=>f.tipo==='out').reduce((s,f)=>s+f.valor,0);
+  const cats = tipo => { const m={}; l.filter(f=>f.tipo===tipo).forEach(f=>m[f.cat]=(m[f.cat]||0)+f.valor); return Object.entries(m).sort((a,b)=>b[1]-a[1]); };
+  const ci = cats('in'), co = cats('out'); const max = Math.max(1,...ci.map(x=>x[1]),...co.map(x=>x[1]));
+  const [y,m] = ui.mes.split('-').map(Number);
+  const bars = (arr,cls) => arr.map(([c,v])=>`<div style="display:grid;gap:4px"><div class="spread small"><span>${esc(c)}</span><span class="num">${brl(v)}</span></div><div class="bar ${cls}"><i style="width:${v/max*100}%"></i></div></div>`).join('') || '<div class="muted small">Nada lançado.</div>';
+  return `
+  <div class="head"><div><h1>Financeiro</h1><p>Dízimos, ofertas e despesas da igreja</p></div>
+    <div class="row"><select id="mes" class="btn" aria-label="Mês">${meses.map(x=>{const [yy,mm]=x.split('-').map(Number);return `<option value="${x}" ${x===ui.mes?'selected':''}>${MESES_L[mm-1]} ${yy}</option>`;}).join('')}</select><button class="btn primary" data-act="novo-lanc">+ Lançamento</button></div></div>
+  <div class="grid g4" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+    <div class="card kpi"><div class="eyebrow">Entradas</div><div class="v num money-in" style="font-size:1.6rem">${brl(ent)}</div></div>
+    <div class="card kpi"><div class="eyebrow">Saídas</div><div class="v num money-out" style="font-size:1.6rem">${brl(sai)}</div></div>
+    <div class="card kpi"><div class="eyebrow">Saldo de ${MESES_L[m-1].toLowerCase()}</div><div class="v num" style="font-size:1.6rem">${brl(ent-sai)}</div></div>
+  </div>
+  <div class="grid g32">
+    <div class="card" style="padding:14px 16px"><h2 style="margin-bottom:4px">Lançamentos</h2><div class="list">${l.map(f=>`
+      <div class="item"><div class="grow"><div class="t">${esc(f.desc)}</div><div class="d">${fmtD(f.data).slice(0,5)} · ${esc(f.cat)}</div></div><b class="num ${f.tipo==='in'?'money-in':'money-out'}">${f.tipo==='in'?'+':'−'} ${brl(f.valor)}</b></div>`).join('')||'<div class="empty">Nenhum lançamento neste mês.</div>'}</div></div>
+    <div class="card" style="display:grid;gap:14px;align-content:start"><h2>Por categoria</h2>
+      <div class="eyebrow">Entradas</div>${bars(ci,'in')}
+      <div class="eyebrow" style="margin-top:6px">Saídas</div>${bars(co,'out')}</div>
+  </div>`;
+}
+function novoLanc(){
+  openDlg(`<h2>Novo lançamento</h2><form class="form" id="fL">
+    <div class="chips" role="radiogroup"><button type="button" class="chip" data-tipo="in" aria-pressed="true">Entrada</button><button type="button" class="chip" data-tipo="out" aria-pressed="false">Saída</button></div>
+    <label>Descrição<input id="nl-d" required placeholder="Ex.: Ofertas — culto de domingo"></label>
+    <div class="f2"><label>Valor (R$)<input id="nl-v" type="number" step="0.01" min="0.01" required inputmode="decimal"></label><label>Data<input id="nl-dt" type="date" required value="2026-12-01"></label></div>
+    <label>Categoria<select id="nl-c"><option>Dízimos</option><option>Ofertas</option><option>Missões</option><option>Eventos</option><option>Ministério Kids</option><option>Contas fixas</option><option>Aluguel</option><option>Manutenção</option></select></label>
+    <div class="row" style="justify-content:flex-end"><button type="button" class="btn" data-close>Cancelar</button><button class="btn primary">Lançar</button></div></form>`);
+  let tipo='in'; const f = document.getElementById('fL');
+  f.querySelectorAll('[data-tipo]').forEach(b=>b.addEventListener('click',()=>{ tipo=b.dataset.tipo; f.querySelectorAll('[data-tipo]').forEach(x=>x.setAttribute('aria-pressed', x===b)); }));
+  f.addEventListener('submit', e=>{ e.preventDefault();
+    const d = val('nl-dt'); state.fin.push({id:uid(), data:d, desc:val('nl-d'), cat:val('nl-c'), tipo, valor:Math.round(parseFloat(val('nl-v'))*100)/100});
+    ui.mes = d.slice(0,7); save(); closeDlg(); toast('Lançamento registrado'); render(); });
+}
+
+/* ---------- Área dos pais ---------- */
+function vPais(){
+  const nomes = [...new Set(state.children.flatMap(c=>c.resp.map(r=>r.nome)))].sort();
+  if (!nomes.includes(ui.pai)) ui.pai = nomes[0];
+  const filhos = state.children.filter(c=>c.resp.some(r=>r.nome===ui.pai));
+  const at = ativos();
+  const kids = state.events.filter(e=>e.tipo==='Kids' && parseD(e.data)>=TODAY);
+  return `
+  <div class="head"><div><span class="demo">Simulação do celular dos pais</span><h1 style="margin-top:8px">Área dos pais</h1><p>É isso que o responsável vê no próprio celular.</p></div>
+    <label class="small" style="display:grid;gap:4px;font-weight:600">Ver como<select id="pai" class="btn">${nomes.map(n=>`<option ${n===ui.pai?'selected':''}>${esc(n)}</option>`).join('')}</select></label></div>
+  <div style="max-width:440px;width:100%;display:grid;gap:14px">
+    <div class="parent-hero"><div class="eyebrow">Olá,</div><h2 style="font-size:1.4rem">${esc(ui.pai.split(' ')[0])}</h2><div class="small" style="opacity:.85">${SESSION}</div></div>
+    ${filhos.map(c=>{const k=at.find(x=>x.childId===c.id); return `<div class="card" style="display:grid;gap:12px">
+      <div class="row">${avatar(c)}<div class="grow"><div style="font-weight:700">${esc(c.nome.split(' ')[0])}</div><div class="small muted">${sala(idade(c.nasc))}</div></div>${k?`<span class="pill good">Na sala desde ${k.hora}</span>`:'<span class="pill plain">Não está no culto</span>'}</div>
+      ${k?`${etiqueta(k)}<div class="small muted">Mostre este QR na saída da sala. Só quem tem o código pode buscar ${esc(c.nome.split(' ')[0])}.</div>`:''}</div>`;}).join('')}
+    ${kids.length?`<div class="card"><h2 style="margin-bottom:6px">Eventos para as crianças</h2><div class="list">${kids.map(evItem).join('')}</div></div>`:''}
+  </div>`;
+}
+function mountQRs(){ document.querySelectorAll('#view .tag .qr').forEach(el=>{ const code = el.parentElement.querySelector('.code').textContent; const k = ativos().find(x=>x.code===code); if (k) qr(el,k); }); }
+
+/* ---------- Diálogo ---------- */
+const dlg = document.getElementById('dlg');
+function openDlg(html){ document.getElementById('dlgBody').innerHTML = html; if (!dlg.open) dlg.showModal(); }
+function closeDlg(){ if (dlg.open) dlg.close(); }
+dlg.addEventListener('click', e=>{ if (e.target===dlg) closeDlg(); });
+
+/* ---------- Eventos de clique ---------- */
+document.addEventListener('click', e=>{
+  const g = e.target.closest('[data-go]'); if (g){ closeDlg(); go(g.dataset.go); return; }
+  if (e.target.closest('[data-close]')){ closeDlg(); return; }
+  const a = e.target.closest('[data-act]'); if (!a) return;
+  const id = a.dataset.id;
+  switch (a.dataset.act){
+    case 'ficha': ficha(id); break;
+    case 'nova-crianca': novaCrianca(); break;
+    case 'salaF': ui.salaF = a.dataset.v; render(); break;
+    case 'novo-checkin': novoCheckin(); break;
+    case 'fazer-checkin': fazerCheckin(id); break;
+    case 'checkout': saidaCodigo(id); break;
+    case 'saida-codigo': saidaCodigo(); break;
+    case 'confirmar-saida': confirmarSaida(id); break;
+    case 'novo-evento': novoEvento(); break;
+    case 'inscrever': { const ev = state.events.find(x=>x.id===id); if (ev.inscritos<ev.vagas){ ev.inscritos++; save(); render(); toast('Inscrição adicionada'); } break; }
+    case 'novo-lanc': novoLanc(); break;
+  }
+});
+document.addEventListener('input', e=>{
+  if (e.target.id==='q'){ ui.q = e.target.value; const pos = e.target.selectionStart; render(); const i=document.getElementById('q'); i.focus(); i.setSelectionRange(pos,pos); }
+});
+document.addEventListener('change', e=>{
+  if (e.target.id==='mes'){ ui.mes = e.target.value; render(); }
+  if (e.target.id==='pai'){ ui.pai = e.target.value; render(); }
+});
+render();
+</script>
