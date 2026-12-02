@@ -4,11 +4,16 @@ App de gestão da igreja: cadastro de crianças, check-in e saída seguros com Q
 
 > Dados no **Supabase** (projeto `aprisco`, região São Paulo) com login e regras de segurança por linha. Hospedagem no **Vercel**: cada envio para `main` publica automaticamente.
 
-## Acessos
+## Acessos (várias igrejas)
 
-- **Administração**: tudo, inclusive financeiro e a tela Equipe. A primeira conta criada vira administradora.
-- **Equipe**: crianças, check-in, saída e agenda.
-- **Responsável**: vê só os próprios filhos e o código de retirada. O vínculo é feito pelo e-mail cadastrado na ficha da criança, depois que o e-mail da conta é confirmado.
+Cada informação pertence a uma igreja. O cargo vale por igreja (tabela `membros`):
+
+- **Desenvolvedor** (`perfis.desenvolvedor`): vê e gerencia todas as igrejas; cria igrejas.
+- **Administrador**: cargo máximo da igreja; acessos, financeiro e tudo mais.
+- **Equipe**: crianças, check-in, saída, agenda e convite de responsáveis.
+- **Responsável**: só os próprios filhos, o código de retirada e a agenda.
+
+Não existe cadastro aberto. O acesso é dado em **Acessos** (ou na ficha da criança, para responsáveis): a função `supabase/functions/convidar` gera um link de convite, enviado pelo WhatsApp, e a pessoa cria a própria senha. Todo vínculo exige e-mail confirmado. Quem participa de mais de uma igreja escolhe a igreja após o login e troca pelo menu do perfil.
 
 A saída é validada no banco (`fazer_saida`): sem o código certo, a entrega não é registrada.
 

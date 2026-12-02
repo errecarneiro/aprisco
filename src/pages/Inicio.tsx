@@ -16,8 +16,10 @@ export default function Inicio() {
   const nome = useApp((s) => s.perfil?.nome)
   const h = hoje()
 
-  const ativos = checkins.filter((k) => !k.saida)
-  const presentes = ativos.map((k) => criancas.find((c) => c.id === k.criancaId)!).filter(Boolean)
+  // Só considera check-ins cuja criança já foi carregada (os dados chegam em paralelo)
+  const ids = new Set(criancas.map((c) => c.id))
+  const ativos = checkins.filter((k) => !k.saida && ids.has(k.criancaId))
+  const presentes = ativos.map((k) => criancas.find((c) => c.id === k.criancaId)!)
   const comAlergia = presentes.filter((c) => c.alergias)
   const proximos = eventos.filter((e) => parseData(e.data) >= h).sort((a, b) => a.data.localeCompare(b.data))
   const inicio30 = isoData(addDias(h, -30))

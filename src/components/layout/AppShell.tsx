@@ -1,31 +1,35 @@
 import { useState } from "react"
 import { NavLink, useLocation, useOutlet } from "react-router-dom"
 import { AnimatePresence, motion } from "motion/react"
-import { CalendarDays, House, LogOut, QrCode, ShieldCheck, Smartphone, Users, Wallet, type LucideIcon } from "lucide-react"
+import { ArrowLeftRight, Building2, CalendarDays, House, KeyRound, LogOut, QrCode, Smartphone, Users, Wallet, type LucideIcon } from "lucide-react"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { cn } from "@/lib/utils"
 import { mola, pagina } from "@/lib/motion"
 import { iniciais } from "@/lib/format"
-import { useApp, useJanelas } from "@/lib/store"
-import type { Papel } from "@/lib/types"
+import { useApp, useIgrejaAtual, useJanelas } from "@/lib/store"
+import { ROTULO_PAPEL, type Papel } from "@/lib/types"
 import { Janelas } from "@/components/janelas/Janelas"
 
 type ItemNav = { to: string; rotulo: string; curto?: string; icone: LucideIcon; papeis: Papel[] }
 
+const TODOS: Papel[] = ["desenvolvedor", "admin", "equipe", "responsavel"]
+const EQUIPE: Papel[] = ["desenvolvedor", "admin", "equipe"]
+const ADMIN: Papel[] = ["desenvolvedor", "admin"]
+
 const NAV: ItemNav[] = [
-  { to: "/", rotulo: "Início", icone: House, papeis: ["admin", "equipe"] },
-  { to: "/criancas", rotulo: "Crianças", icone: Users, papeis: ["admin", "equipe"] },
-  { to: "/checkin", rotulo: "Check-in", icone: QrCode, papeis: ["admin", "equipe"] },
+  { to: "/", rotulo: "Início", icone: House, papeis: EQUIPE },
+  { to: "/criancas", rotulo: "Crianças", icone: Users, papeis: EQUIPE },
+  { to: "/checkin", rotulo: "Check-in", icone: QrCode, papeis: EQUIPE },
   { to: "/pais", rotulo: "Meus filhos", icone: Smartphone, papeis: ["responsavel"] },
-  { to: "/agenda", rotulo: "Agenda", icone: CalendarDays, papeis: ["admin", "equipe", "responsavel"] },
-  { to: "/financeiro", rotulo: "Financeiro", curto: "Caixa", icone: Wallet, papeis: ["admin"] },
-  { to: "/pais", rotulo: "Área dos pais", icone: Smartphone, papeis: ["admin", "equipe"] },
-  { to: "/equipe", rotulo: "Equipe", icone: ShieldCheck, papeis: ["admin"] },
+  { to: "/agenda", rotulo: "Agenda", icone: CalendarDays, papeis: TODOS },
+  { to: "/financeiro", rotulo: "Financeiro", curto: "Caixa", icone: Wallet, papeis: ADMIN },
+  { to: "/pais", rotulo: "Área dos pais", icone: Smartphone, papeis: EQUIPE },
+  { to: "/acessos", rotulo: "Acessos", icone: KeyRound, papeis: ADMIN },
+  { to: "/igrejas", rotulo: "Igrejas", icone: Building2, papeis: ["desenvolvedor"] },
 ]
 
-const ROTULO_PAPEL: Record<Papel, string> = { admin: "Administração", equipe: "Equipe", responsavel: "Responsável" }
-
 function Logo() {
+  const igreja = useIgrejaAtual()
   return (
     <div className="flex items-center gap-3">
       <motion.div
@@ -38,17 +42,19 @@ function Logo() {
           <path d="M12.5 24v-5h7v5" fill="none" stroke="var(--sun)" strokeWidth="2.6" strokeLinejoin="round" />
         </svg>
       </motion.div>
-      <div>
+      <div className="min-w-0">
         <div className="font-display text-lg font-extrabold leading-none">Aprisco</div>
-        <div className="mt-0.5 text-xs text-muted-foreground">Igreja Batista Esperança</div>
+        <div className="mt-0.5 max-w-[170px] truncate text-xs text-muted-foreground">{igreja?.nome}</div>
       </div>
     </div>
   )
 }
 
 function MenuUsuario({ alinhar = "end", completo }: { alinhar?: "start" | "end"; completo?: boolean }) {
-  const { perfil, sessao, sair } = useApp()
+  const { perfil, sessao, sair, papel, igrejas, escolherIgreja } = useApp()
+  const igreja = useIgrejaAtual()
   const nome = perfil?.nome || sessao?.user.email || ""
+  const podeTrocar = igrejas.length > 1 || !!perfil?.desenvolvedor
   return (
     <DropdownMenu>
       <DropdownMenuTrigger className={cn("flex items-center gap-3 rounded-2xl text-left outline-none focus-visible:ring-2 focus-visible:ring-ring", completo && "w-full p-2 hover:bg-sidebar-accent")}>
@@ -56,7 +62,7 @@ function MenuUsuario({ alinhar = "end", completo }: { alinhar?: "start" | "end";
         {completo && (
           <span className="min-w-0 flex-1">
             <span className="block truncate text-sm font-semibold">{nome}</span>
-            <span className="block text-xs text-muted-foreground">{perfil && ROTULO_PAPEL[perfil.papel]}</span>
+            <span className="block text-xs text-muted-foreground">{papel && ROTULO_PAPEL[papel]}</span>
           </span>
         )}
       </DropdownMenuTrigger>
@@ -65,6 +71,17 @@ function MenuUsuario({ alinhar = "end", completo }: { alinhar?: "start" | "end";
           <div className="truncate">{nome}</div>
           <div className="truncate text-xs font-normal text-muted-foreground">{sessao?.user.email}</div>
         </DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        <div className="px-2 py-1.5 text-xs">
+          <div className="text-muted-foreground">Igreja atual</div>
+          <div className="truncate font-semibold">{igreja?.nome}</div>
+          <div className="text-muted-foreground">{papel && ROTULO_PAPEL[papel]}</div>
+        </div>
+        {podeTrocar && (
+          <DropdownMenuItem onClick={() => void escolherIgreja(null)}>
+            <ArrowLeftRight /> Trocar de igreja
+          </DropdownMenuItem>
+        )}
         <DropdownMenuSeparator />
         <DropdownMenuItem onClick={() => void sair()} className="text-destructive focus:text-destructive">
           <LogOut /> Sair
@@ -83,7 +100,7 @@ function RotaCongelada() {
 
 export function AppShell() {
   const { pathname } = useLocation()
-  const papel = useApp((s) => s.perfil?.papel ?? "responsavel")
+  const papel = useApp((s) => s.papel ?? "responsavel")
   const presentes = useApp((s) => s.checkins.filter((k) => !k.saida).length)
   const abrirCheckin = useJanelas((s) => s.abrirCheckin)
   const equipe = papel !== "responsavel"

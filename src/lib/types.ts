@@ -1,20 +1,52 @@
 import type { Sala } from "./format"
 
 export type Responsavel = {
+  id?: string
   nome: string
   parentesco: string
   telefone: string
   email?: string | null
+  /** preenchido quando o responsável já tem conta ativa e vinculada */
+  usuarioId?: string | null
 }
 
-export type Papel = "admin" | "equipe" | "responsavel"
+/** Cargo dentro de uma igreja */
+export type PapelIgreja = "admin" | "equipe" | "responsavel"
+/** Cargo efetivo na sessão (o desenvolvedor vê tudo, de todas as igrejas) */
+export type Papel = "desenvolvedor" | PapelIgreja
+
+export const ROTULO_PAPEL: Record<Papel, string> = {
+  desenvolvedor: "Desenvolvedor",
+  admin: "Administrador",
+  equipe: "Equipe",
+  responsavel: "Responsável",
+}
 
 export type Perfil = {
   id: string
   nome: string
   email: string | null
-  papel: Papel
+  desenvolvedor: boolean
+  precisa_senha: boolean
 }
+
+export type Igreja = {
+  id: string
+  nome: string
+  cidade: string
+}
+
+export type Membro = {
+  id: string
+  igreja_id: string
+  usuario_id: string | null
+  email: string
+  nome: string
+  papel: PapelIgreja
+  criado_em: string
+}
+
+export type ResultadoConvite = { status: "ativo" | "pendente" | "convidado"; link?: string }
 
 export type Crianca = {
   id: string

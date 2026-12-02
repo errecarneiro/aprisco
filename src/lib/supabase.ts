@@ -7,6 +7,9 @@ if (!url || !chave) {
   throw new Error("Configure VITE_SUPABASE_URL e VITE_SUPABASE_PUBLISHABLE_KEY no arquivo .env.local")
 }
 
+/** Tipo do link pelo qual a pessoa chegou (convite, recuperação de senha…), lido antes do Supabase limpar o endereço */
+export const tipoLinkInicial = new URLSearchParams(window.location.hash.slice(1)).get("type")
+
 export const supabase = createClient(url, chave, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
 })

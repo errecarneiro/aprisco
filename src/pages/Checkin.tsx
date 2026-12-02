@@ -13,9 +13,12 @@ export default function Checkin() {
   const { abrirCheckin, abrirSaida, abrirFicha } = useJanelas()
   const [sala, setSala] = useState<Sala | "Todas">("Todas")
 
-  const ativos = checkins.filter((k) => !k.saida).sort((a, b) => b.entrada.localeCompare(a.entrada))
+  // Só mostra check-ins cuja criança já foi carregada (os dados chegam em paralelo)
+  const ids = new Set(criancas.map((c) => c.id))
+  const comCrianca = checkins.filter((k) => ids.has(k.criancaId))
+  const ativos = comCrianca.filter((k) => !k.saida).sort((a, b) => b.entrada.localeCompare(a.entrada))
   const visiveis = sala === "Todas" ? ativos : ativos.filter((k) => k.sala === sala)
-  const saidas = checkins.filter((k) => k.saida).sort((a, b) => b.saida!.localeCompare(a.saida!)).slice(0, 6)
+  const saidas = comCrianca.filter((k) => k.saida).sort((a, b) => b.saida!.localeCompare(a.saida!)).slice(0, 6)
   const crianca = (id: string) => criancas.find((c) => c.id === id)!
 
   return (

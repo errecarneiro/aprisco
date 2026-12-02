@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type ComponentProps } from "react"
 import { AnimatePresence, motion, useAnimationControls } from "motion/react"
 import { toast } from "sonner"
-import { Check, Loader2, Phone, Search, ShieldCheck, ShieldX, UserPlus } from "lucide-react"
+import { Check, Loader2, Phone, Search, Send, ShieldCheck, ShieldX, UserPlus } from "lucide-react"
 import { mensagemErro } from "@/lib/supabase"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
@@ -12,8 +12,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useApp, useJanelas } from "@/lib/store"
 import { fmtData, fmtHora, hoje, idade, isoData, primeiroNome, salaPorIdade } from "@/lib/format"
 import { mola } from "@/lib/motion"
-import type { Checkin } from "@/lib/types"
+import type { Checkin, Crianca, Responsavel } from "@/lib/types"
 import { AlertaAlergia, AvatarCrianca, EtiquetaSeguranca } from "@/components/comum"
+import { JanelaConvite } from "@/components/Convite"
 
 export function Janelas() {
   return (
@@ -346,6 +347,98 @@ export function Campo({ id, rotulo, ...props }: { id: string; rotulo: string } &
   )
 }
 
+/* ---------------- Responsáveis na ficha ---------------- */
+const PARENTESCOS = ["Mãe", "Pai", "Avó", "Avô", "Tia", "Tio", "Madrinha", "Padrinho", "Outro"]
+
+function ResponsaveisDaFicha({ crianca }: { crianca: Crianca }) {
+  const addResponsavel = useApp((s) => s.addResponsavel)
+  const [adicionando, setAdicionando] = useState(false)
+  const [salvando, setSalvando] = useState(false)
+  const [parentesco, setParentesco] = useState("Mãe")
+  const [convite, setConvite] = useState<{ aberta: boolean; r?: Responsavel }>({ aberta: false })
+
+  return (
+    <div>
+      <div className="mb-2 flex items-center justify-between">
+        <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Autorizados a buscar</div>
+        {!adicionando && (
+          <Button size="sm" variant="ghost" className="h-8 rounded-xl" onClick={() => setAdicionando(true)}><UserPlus /> Adicionar</Button>
+        )}
+      </div>
+      <div className="flex flex-col divide-y rounded-2xl border">
+        {crianca.responsaveis.map((r) => (
+          <div key={r.id ?? r.nome} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-2.5">
+            <div className="min-w-0 flex-1">
+              <div className="truncate font-medium">{r.nome}</div>
+              <div className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+                <span>{r.parentesco}</span>
+                <span className="inline-flex select-all items-center gap-1 font-mono"><Phone className="size-3" />{r.telefone}</span>
+              </div>
+            </div>
+            {r.usuarioId ? (
+              <span className="inline-flex items-center gap-1 rounded-full bg-success/12 px-2.5 py-1 text-xs font-semibold text-success"><ShieldCheck className="size-3.5" /> Usa o app</span>
+            ) : r.email ? (
+              <Button size="sm" variant="outline" className="h-8 rounded-xl" onClick={() => setConvite({ aberta: true, r })}><Send /> Convidar</Button>
+            ) : (
+              <span className="text-xs text-muted-foreground">Sem e-mail</span>
+            )}
+          </div>
+        ))}
+        <AnimatePresence>
+          {adicionando && (
+            <motion.form
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: "auto" }}
+              exit={{ opacity: 0, height: 0 }}
+              className="grid gap-3 overflow-hidden bg-warm/60 p-3"
+              onSubmit={async (e) => {
+                e.preventDefault()
+                const f = new FormData(e.currentTarget)
+                const g = (k: string) => String(f.get(k) ?? "").trim()
+                setSalvando(true)
+                try {
+                  await addResponsavel(crianca.id, { nome: g("nr-nome"), parentesco, telefone: g("nr-tel"), email: g("nr-email") || null })
+                  toast.success("Responsável adicionado")
+                  setAdicionando(false)
+                } catch (err) {
+                  toast.error(mensagemErro(err))
+                } finally {
+                  setSalvando(false)
+                }
+              }}
+            >
+              <div className="grid gap-3 sm:grid-cols-[1fr_130px]">
+                <Campo id="nr-nome" rotulo="Nome" required />
+                <div className="grid gap-1.5">
+                  <Label>Parentesco</Label>
+                  <Select value={parentesco} onValueChange={setParentesco}>
+                    <SelectTrigger className="h-10 w-full rounded-xl bg-background"><SelectValue /></SelectTrigger>
+                    <SelectContent>{PARENTESCOS.map((p) => <SelectItem key={p} value={p}>{p}</SelectItem>)}</SelectContent>
+                  </Select>
+                </div>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Campo id="nr-tel" rotulo="WhatsApp" inputMode="tel" required />
+                <Campo id="nr-email" rotulo="E-mail (para usar o app)" type="email" />
+              </div>
+              <div className="flex justify-end gap-2">
+                <Button type="button" size="sm" variant="ghost" className="rounded-xl" onClick={() => setAdicionando(false)}>Cancelar</Button>
+                <Button type="submit" size="sm" disabled={salvando} className="rounded-xl">{salvando && <Loader2 className="animate-spin" />} Salvar</Button>
+              </div>
+            </motion.form>
+          )}
+        </AnimatePresence>
+      </div>
+      <JanelaConvite
+        aberta={convite.aberta}
+        setAberta={(v) => setConvite((c) => ({ ...c, aberta: v }))}
+        inicial={{ nome: convite.r?.nome, email: convite.r?.email ?? "", telefone: convite.r?.telefone, papel: "responsavel" }}
+        papeis={["responsavel"]}
+      />
+    </div>
+  )
+}
+
 /* ---------------- Ficha da criança ---------------- */
 function JanelaFicha() {
   const id = useJanelas((s) => s.fichaId)
@@ -388,20 +481,7 @@ function JanelaFicha() {
                 {c.observacoes}
               </div>
             )}
-            <div>
-              <div className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Autorizados a buscar</div>
-              <div className="flex flex-col divide-y rounded-2xl border">
-                {c.responsaveis.map((r) => (
-                  <div key={r.nome} className="flex items-center gap-3 px-3 py-2.5">
-                    <div className="min-w-0 flex-1">
-                      <div className="truncate font-medium">{r.nome}</div>
-                      <div className="text-xs text-muted-foreground">{r.parentesco}</div>
-                    </div>
-                    <span className="inline-flex select-all items-center gap-1.5 font-mono text-sm text-muted-foreground"><Phone className="size-3.5" />{r.telefone}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
+            <ResponsaveisDaFicha crianca={c} />
             <DialogFooter className="gap-2">
               <Button variant="outline" className="rounded-xl" onClick={() => abrirFicha(null)}>Fechar</Button>
               {ativo ? (

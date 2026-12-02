@@ -8,8 +8,8 @@ import { mola } from "@/lib/motion"
 import { AvatarCrianca, CabecalhoPagina, EtiquetaSeguranca, SeloExemplo } from "@/components/comum"
 
 export default function Pais() {
-  const { criancas, checkins, eventos, perfil } = useApp()
-  const ehResponsavel = perfil?.papel === "responsavel"
+  const { criancas, checkins, eventos, perfil, papel } = useApp()
+  const ehResponsavel = papel === "responsavel"
   const nomes = useMemo(() => [...new Set(criancas.flatMap((c) => c.responsaveis.map((r) => r.nome)))].sort(), [criancas])
   const [escolhido, setEscolhido] = useState(nomes.includes("Carla Mendes") ? "Carla Mendes" : nomes[0] ?? "")
   // Responsável real: o banco já só devolve os filhos dele
