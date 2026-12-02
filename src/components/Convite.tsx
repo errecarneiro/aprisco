@@ -152,13 +152,23 @@ export function JanelaConvite({ aberta, setAberta, inicial, papeis }: { aberta: 
                     : `${primeiro} já tem conta no Aprisco. O acesso a esta igreja já está liberado; é só avisar.`}
                 </DialogDescription>
               </DialogHeader>
-              <motion.div initial={{ scale: 0.96 }} animate={{ scale: 1 }} transition={mola} className="whitespace-pre-line break-words rounded-2xl bg-warm p-4 text-sm leading-relaxed">{mensagem}</motion.div>
-              <div className="grid gap-2 sm:grid-cols-2">
-                <Button className="h-11 rounded-xl bg-[#1fa855] text-white hover:bg-[#1a9049]" onClick={() => void abrirWhatsApp(resultado.telefone, mensagem)}>
-                  <MessageCircle /> Enviar no WhatsApp
+              <motion.div initial={{ scale: 0.96 }} animate={{ scale: 1 }} transition={mola} className="max-h-[38dvh] min-w-0 overflow-y-auto whitespace-pre-line rounded-2xl bg-warm p-4 text-sm leading-relaxed [overflow-wrap:anywhere]">{mensagem}</motion.div>
+              <div className="grid gap-2">
+                {/* com número: abre direto na conversa da pessoa; sempre dá para escolher outro contato */}
+                {telBr(resultado.telefone) ? (
+                  <Button className="h-12 rounded-xl bg-[#1fa855] text-base text-white hover:bg-[#1a9049]" onClick={() => void abrirWhatsApp(resultado.telefone, mensagem)}>
+                    <MessageCircle /> Enviar para {fmtTelefone(telBr(resultado.telefone)!)}
+                  </Button>
+                ) : null}
+                <Button
+                  variant={telBr(resultado.telefone) ? "outline" : "default"}
+                  className={telBr(resultado.telefone) ? "h-11 rounded-xl" : "h-12 rounded-xl bg-[#1fa855] text-base text-white hover:bg-[#1a9049]"}
+                  onClick={() => void abrirWhatsApp(null, mensagem)}
+                >
+                  <MessageCircle /> {telBr(resultado.telefone) ? "Escolher outro contato no WhatsApp" : "Escolher o contato no WhatsApp"}
                 </Button>
                 <Button
-                  variant="outline"
+                  variant="ghost"
                   className="h-11 rounded-xl"
                   onClick={async () => {
                     try {
