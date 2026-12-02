@@ -7,6 +7,7 @@ import { FAIXA_ETARIA, fmtHora, primeiroNome, SALAS, type Sala } from "@/lib/for
 import { mola } from "@/lib/motion"
 import { cn } from "@/lib/utils"
 import { AlertaAlergia, AvatarCrianca, CabecalhoPagina, Cascata, ItemCascata, NumeroAnimado, Vazio } from "@/components/comum"
+import { PainelCelebracoes } from "@/components/Celebracoes"
 
 export default function Checkin() {
   const { criancas, checkins } = useApp()
@@ -25,7 +26,7 @@ export default function Checkin() {
     <div className="flex flex-col gap-6">
       <CabecalhoPagina
         titulo="Check-in e saída"
-        descricao={<>Culto de hoje · <b className="text-foreground"><NumeroAnimado valor={ativos.length} /></b> nas salas</>}
+        descricao={<>Agora · <b className="text-foreground"><NumeroAnimado valor={ativos.length} /></b> nas salas</>}
         acoes={
           <>
             <Button variant="outline" onClick={() => abrirSaida(true)} className="h-11 rounded-2xl px-5"><LogOut /> Saída com código</Button>
@@ -33,6 +34,8 @@ export default function Checkin() {
           </>
         }
       />
+
+      <PainelCelebracoes />
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         {SALAS.map((s) => {

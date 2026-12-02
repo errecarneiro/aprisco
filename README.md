@@ -15,7 +15,15 @@ Cada informação pertence a uma igreja. O cargo vale por igreja (tabela `membro
 
 Não existe cadastro aberto. O acesso é dado em **Acessos** (ou na ficha da criança, para responsáveis): a função `supabase/functions/convidar` gera um link de convite, enviado pelo WhatsApp, e a pessoa cria a própria senha. Todo vínculo exige e-mail confirmado. Quem participa de mais de uma igreja escolhe a igreja após o login e troca pelo menu do perfil.
 
-A saída é validada no banco (`fazer_saida`): sem o código certo, a entrega não é registrada.
+A saída é validada no banco (`fazer_saida`): sem o código certo, a entrega não é registrada. Quando o responsável está sem o código, a equipe pode registrar uma **saída sem código** (`fazer_saida_manual`), que exige motivo e fica marcada no histórico com o nome de quem entregou.
+
+## Domingo a domingo
+
+- **Celebrações**: o culto é aberto por sala (uma ou todas de uma vez) e fechado no fim. O check-in entra sozinho na celebração aberta da sala da criança.
+- **Fotos** da criança e dos responsáveis (bucket privado `fotos`, reduzidas no celular antes de enviar). Na saída, as fotos aparecem lado a lado para conferir quem está buscando.
+- **Ficha**: gênero, alergias, diagnóstico (selo nas listas), cuidados, histórico de presenças e registros.
+- **Registros**: intercorrências e decisões. Os responsáveis veem os registros dos próprios filhos.
+- **QR**: o responsável tem o QR da família (check-in rápido); a etiqueta tem o QR do código de retirada. A equipe lê os dois pela câmera.
 
 Variáveis em `.env.local` (não vai para o Git): `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY`.
 
@@ -32,7 +40,7 @@ Abra http://localhost:5173. Para testar no celular na mesma rede Wi-Fi, use o en
 
 - React 19 + Vite + TypeScript
 - Tailwind CSS 4 + shadcn/ui
-- Motion (animações), lucide-react (ícones), qrcode.react
+- Motion (animações), lucide-react (ícones), qrcode.react, jsQR (leitura de QR pela câmera)
 - Zustand (estado, com persistência local)
 - vite-plugin-pwa (instalável no celular)
 
@@ -47,6 +55,7 @@ Abra http://localhost:5173. Para testar no celular na mesma rede Wi-Fi, use o en
 ## Próximos passos
 
 1. Remover os dados de exemplo antes do uso real
-2. Leitura do QR pela câmera na saída
-3. Impressão de etiquetas
-4. Avisos para os pais pelo WhatsApp
+2. Pais fazendo sozinhos: cadastro dos filhos, check-in pelo celular, avisos, vagas em tempo real
+3. Voluntários, escalas e tarefas
+4. Eventos completos (PIX, lotes, faixa de idade) e relatórios
+5. Impressão de etiquetas

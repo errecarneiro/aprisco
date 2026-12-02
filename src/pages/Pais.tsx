@@ -1,20 +1,27 @@
 import { useMemo, useState } from "react"
 import { AnimatePresence, motion } from "motion/react"
-import { Bell, CalendarDays, HeartHandshake } from "lucide-react"
+import { Bell, CalendarDays, HeartHandshake, QrCode } from "lucide-react"
+import { QRCodeSVG } from "qrcode.react"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useApp } from "@/lib/store"
 import { DIAS, fmtHora, hoje, idade, MESES, parseData, primeiroNome, salaPorIdade } from "@/lib/format"
 import { mola } from "@/lib/motion"
 import { AvatarCrianca, CabecalhoPagina, EtiquetaSeguranca, SeloExemplo } from "@/components/comum"
+import { qrFamilia } from "@/components/LeitorQR"
+import { ItemOcorrencia } from "@/components/janelas/Janelas"
 
 export default function Pais() {
-  const { criancas, checkins, eventos, perfil, papel } = useApp()
+  const { criancas, checkins, eventos, perfil, papel, sessao, ocorrencias } = useApp()
+  const [qrGrande, setQrGrande] = useState(false)
   const ehResponsavel = papel === "responsavel"
   const nomes = useMemo(() => [...new Set(criancas.flatMap((c) => c.responsaveis.map((r) => r.nome)))].sort(), [criancas])
-  const [escolhido, setEscolhido] = useState(nomes.includes("Carla Mendes") ? "Carla Mendes" : nomes[0] ?? "")
+  const [escolhaFeita, setEscolhido] = useState("")
+  // as crianças chegam depois da primeira renderização: escolhe alguém quando a lista aparecer
+  const escolhido = nomes.includes(escolhaFeita) ? escolhaFeita : nomes.includes("Carla Mendes") ? "Carla Mendes" : nomes[0] ?? ""
   // Responsável real: o banco já só devolve os filhos dele
   const pai = ehResponsavel ? perfil?.nome || "" : escolhido
   const filhos = ehResponsavel ? criancas : criancas.filter((c) => c.responsaveis.some((r) => r.nome === pai))
+  const eu = filhos.flatMap((c) => c.responsaveis).find((r) => (ehResponsavel ? r.usuarioId === sessao?.user.id : r.nome === pai))
   const h = hoje()
   const proximos = eventos.filter((e) => parseData(e.data) >= h && (e.tipo === "Kids" || e.tipo === "Culto")).sort((a, b) => a.data.localeCompare(b.data)).slice(0, 3)
 
@@ -50,6 +57,35 @@ export default function Pais() {
                 <div className="grid size-10 place-items-center rounded-2xl bg-white/15"><Bell className="size-5" /></div>
               </div>
             </div>
+
+            {eu?.id && (
+              <motion.button
+                layout
+                onClick={() => setQrGrande(!qrGrande)}
+                initial={{ opacity: 0, y: 16 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={mola}
+                className="flex flex-col items-center gap-3 rounded-3xl border bg-card p-4 text-left shadow-sm"
+              >
+                <motion.div layout className="flex w-full items-center gap-3">
+                  <div className="grid size-10 shrink-0 place-items-center rounded-2xl bg-primary/10 text-primary"><QrCode className="size-5" /></div>
+                  <div className="min-w-0 flex-1">
+                    <div className="font-semibold">QR da família</div>
+                    <div className="text-xs text-muted-foreground">Mostre na recepção para fazer o check-in rapidinho.</div>
+                  </div>
+                  <motion.div layout className="rounded-xl bg-white p-1.5 ring-1 ring-neutral-200" animate={{ opacity: qrGrande ? 0 : 1 }}>
+                    <QRCodeSVG value={qrFamilia(eu.id)} size={44} level="M" />
+                  </motion.div>
+                </motion.div>
+                <AnimatePresence>
+                  {qrGrande && (
+                    <motion.div initial={{ opacity: 0, scale: 0.8, height: 0 }} animate={{ opacity: 1, scale: 1, height: "auto" }} exit={{ opacity: 0, scale: 0.8, height: 0 }} className="rounded-2xl bg-white p-3">
+                      <QRCodeSVG value={qrFamilia(eu.id)} size={220} level="M" />
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </motion.button>
+            )}
 
             {filhos.length === 0 && (
               <div className="flex flex-col items-center gap-2 rounded-3xl border bg-card p-6 text-center">
@@ -87,6 +123,16 @@ export default function Pais() {
                   ) : (
                     <p className="flex items-center gap-2 rounded-2xl bg-muted/60 p-3 text-xs text-muted-foreground"><HeartHandshake className="size-4 shrink-0" />Quando fizerem o check-in, o código de retirada aparece aqui.</p>
                   )}
+                  {(() => {
+                    const recados = ocorrencias.filter((o) => o.criancaId === c.id).slice(0, 3)
+                    if (!recados.length) return null
+                    return (
+                      <div className="flex flex-col gap-2">
+                        <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Recados da equipe</div>
+                        <ul className="flex flex-col gap-2">{recados.map((o) => <ItemOcorrencia key={o.id} o={o} />)}</ul>
+                      </div>
+                    )
+                  })()}
                 </motion.div>
               )
             })}

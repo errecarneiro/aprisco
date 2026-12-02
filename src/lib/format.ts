@@ -98,3 +98,16 @@ export function saudacao() {
 }
 
 export const uid = () => Math.random().toString(36).slice(2, 10)
+
+/** "29/11/2026" a partir de um ISO de data e hora */
+export function fmtDiaIso(iso: string) {
+  const d = new Date(iso)
+  return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`
+}
+
+/** Valor para <input type="datetime-local"> no fuso do aparelho */
+export function paraDataHoraLocal(d: Date) {
+  return `${isoData(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+
+export const soDigitos = (s: string) => s.replace(/\D/g, "")

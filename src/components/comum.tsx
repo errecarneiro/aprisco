@@ -1,10 +1,14 @@
 import { animate, motion, useReducedMotion } from "motion/react"
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import { QRCodeSVG } from "qrcode.react"
-import { TriangleAlert } from "lucide-react"
+import { Accessibility, Camera, Loader2, TriangleAlert } from "lucide-react"
+import { toast } from "sonner"
 import { cn } from "@/lib/utils"
 import { cascata, sobe } from "@/lib/motion"
 import { fmtHora, iniciais } from "@/lib/format"
+import { useApp } from "@/lib/store"
+import { mensagemErro } from "@/lib/supabase"
+import { prepararFoto } from "@/lib/imagem"
 import type { Checkin, Crianca } from "@/lib/types"
 
 export function NumeroAnimado({ valor, formato = (n: number) => String(Math.round(n)), className }: {
@@ -43,14 +47,67 @@ export function ItemCascata({ children, className, as = "div" }: { children: Rea
 }
 
 export function AvatarCrianca({ crianca, className }: { crianca: Crianca; className?: string }) {
+  return <Foto caminho={crianca.foto} nome={crianca.nome} cor={crianca.cor} className={className} />
+}
+
+/** Foto da pessoa; sem foto, mostra as iniciais sobre a cor */
+export function Foto({ caminho, nome, cor = "#6366f1", className }: { caminho?: string | null; nome: string; cor?: string; className?: string }) {
+  const url = useApp((s) => (caminho ? s.fotos[caminho] : undefined))
+  const [falhou, setFalhou] = useState(false)
+  useEffect(() => setFalhou(false), [url])
   return (
     <div
-      className={cn("grid size-11 shrink-0 place-items-center rounded-2xl font-display text-sm font-bold text-white shadow-sm", className)}
-      style={{ background: `linear-gradient(140deg, ${crianca.cor}, color-mix(in oklab, ${crianca.cor} 70%, black))` }}
+      className={cn("relative grid size-11 shrink-0 place-items-center overflow-hidden rounded-2xl font-display text-sm font-bold text-white shadow-sm", className)}
+      style={{ background: `linear-gradient(140deg, ${cor}, color-mix(in oklab, ${cor} 70%, black))` }}
       aria-hidden
     >
-      {iniciais(crianca.nome)}
+      {iniciais(nome)}
+      {url && !falhou && (
+        <motion.img
+          key={url}
+          src={url}
+          alt=""
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          onError={() => setFalhou(true)}
+          className="absolute inset-0 size-full object-cover"
+        />
+      )}
     </div>
+  )
+}
+
+/** Envolve um elemento: tocar abre a câmera/galeria e envia a foto */
+export function TrocarFoto({ tipo, id, children, className }: { tipo: "c" | "r"; id: string; children: ReactNode; className?: string }) {
+  const enviarFoto = useApp((s) => s.enviarFoto)
+  const [enviando, setEnviando] = useState(false)
+  return (
+    <label className={cn("group relative block cursor-pointer", className)} title="Trocar foto">
+      {children}
+      <span className="absolute -bottom-1 -right-1 grid size-7 place-items-center rounded-full border-2 border-background bg-primary text-primary-foreground shadow-md transition-transform group-hover:scale-110">
+        {enviando ? <Loader2 className="size-3.5 animate-spin" /> : <Camera className="size-3.5" />}
+      </span>
+      <input
+        type="file"
+        accept="image/*"
+        className="sr-only"
+        disabled={enviando}
+        onChange={async (e) => {
+          const arquivo = e.target.files?.[0]
+          e.target.value = ""
+          if (!arquivo) return
+          setEnviando(true)
+          try {
+            await enviarFoto(tipo, id, await prepararFoto(arquivo))
+            toast.success("Foto atualizada")
+          } catch (err) {
+            toast.error(mensagemErro(err))
+          } finally {
+            setEnviando(false)
+          }
+        }}
+      />
+    </label>
   )
 }
 
@@ -75,20 +132,38 @@ export function SeloExemplo({ children = "Dados de exemplo" }: { children?: Reac
   )
 }
 
+/** Alergia e diagnóstico: selo pequeno nas listas, aviso completo na ficha */
 export function AlertaAlergia({ crianca, compacto }: { crianca: Crianca; compacto?: boolean }) {
-  if (!crianca.alergias) return null
+  if (!crianca.alergias && !crianca.diagnostico) return null
   if (compacto)
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-destructive/12 px-2 py-0.5 text-xs font-semibold text-destructive">
-        <TriangleAlert className="size-3" /> {crianca.alergias}
-      </span>
+      <>
+        {crianca.alergias && (
+          <span className="inline-flex max-w-full items-center gap-1 rounded-full bg-destructive/12 px-2 py-0.5 text-xs font-semibold text-destructive">
+            <TriangleAlert className="size-3 shrink-0" /> <span className="truncate">{crianca.alergias}</span>
+          </span>
+        )}
+        {crianca.diagnostico && (
+          <span className="inline-flex max-w-full items-center gap-1 rounded-full bg-primary/12 px-2 py-0.5 text-xs font-semibold text-primary" title={`Diagnóstico: ${crianca.diagnostico}`}>
+            <Accessibility className="size-3 shrink-0" /> <span className="truncate">{crianca.diagnostico}</span>
+          </span>
+        )}
+      </>
     )
   return (
-    <div className="flex items-start gap-2.5 rounded-xl border border-destructive/25 bg-destructive/8 px-3 py-2.5 text-sm">
-      <TriangleAlert className="mt-0.5 size-4 shrink-0 text-destructive" />
-      <div>
-        Alergia a <b className="text-destructive">{crianca.alergias}</b>
-      </div>
+    <div className="flex flex-col gap-2">
+      {crianca.alergias && (
+        <div className="flex items-start gap-2.5 rounded-xl border border-destructive/25 bg-destructive/8 px-3 py-2.5 text-sm">
+          <TriangleAlert className="mt-0.5 size-4 shrink-0 text-destructive" />
+          <div>Alergia a <b className="text-destructive">{crianca.alergias}</b></div>
+        </div>
+      )}
+      {crianca.diagnostico && (
+        <div className="flex items-start gap-2.5 rounded-xl border border-primary/25 bg-primary/8 px-3 py-2.5 text-sm">
+          <Accessibility className="mt-0.5 size-4 shrink-0 text-primary" />
+          <div>Diagnóstico: <b className="text-primary">{crianca.diagnostico}</b></div>
+        </div>
+      )}
     </div>
   )
 }

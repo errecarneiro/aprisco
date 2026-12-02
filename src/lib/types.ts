@@ -8,6 +8,8 @@ export type Responsavel = {
   email?: string | null
   /** preenchido quando o responsável já tem conta ativa e vinculada */
   usuarioId?: string | null
+  /** caminho da foto no armazenamento */
+  foto?: string | null
 }
 
 /** Cargo dentro de uma igreja */
@@ -55,8 +57,35 @@ export type Crianca = {
   nascimento: string
   alergias: string
   observacoes: string
+  genero: "" | "Feminino" | "Masculino"
+  diagnostico: string
+  foto: string | null
   responsaveis: Responsavel[]
   cor: string
+}
+
+export type Celebracao = {
+  id: string
+  titulo: string
+  sala: Sala
+  /** ISO datetime */
+  inicio: string
+  fim: string
+  fechadaEm: string | null
+}
+
+export type TipoOcorrencia = "intercorrencia" | "decisao"
+export const ROTULO_OCORRENCIA: Record<TipoOcorrencia, string> = { intercorrencia: "Intercorrência", decisao: "Decisão" }
+
+export type Ocorrencia = {
+  id: string
+  criancaId: string
+  checkinId: string | null
+  tipo: TipoOcorrencia
+  descricao: string
+  autor: string | null
+  criadoPor: string | null
+  criadoEm: string
 }
 
 export type Checkin = {
@@ -68,6 +97,12 @@ export type Checkin = {
   entrada: string
   saida?: string
   retiradoPor?: string
+  celebracaoId: string | null
+  observacao: string
+  saidaManual: boolean
+  motivoSaida: string | null
+  registradoNome: string | null
+  entregueNome: string | null
 }
 
 export const TIPOS_EVENTO = ["Culto", "Kids", "Ensaio", "Reunião", "Retiro"] as const
