@@ -1,16 +1,30 @@
-# Monta o app Android assinado e publica o APK no site (public/download).
-# Rodar em: GitHub > Actions > "App Android" > Run workflow
-# Só é preciso rodar de novo quando mudar algo nativo (ícone, permissões, plugins):
-# o conteúdo do app vem do site publicado e se atualiza sozinho.
+# Monta o app Android assinado e publica um lançamento (GitHub Releases).
+# O QR e o botão "Baixar app" sempre apontam para o lançamento mais recente,
+# e o app avisa quem já tem instalado quando sai uma versão nova.
+#
+# Roda sozinho quando muda algo nativo (pasta android/, capacitor.config.ts, ícones)
+# e também pode ser rodado à mão: GitHub > Actions > "App Android" > Run workflow.
+# Mudanças só nas telas NÃO precisam de app novo: o app abre o site publicado.
 name: App Android
 
 on:
   workflow_dispatch:
     inputs:
       versao:
-        description: "Versão para mostrar (ex.: 1.1)"
+        description: "Versão para mostrar (ex.: 1.1). Vazio = 1.0.<número da execução>"
         required: false
         default: ""
+      notas:
+        description: "O que mudou (aparece para quem for atualizar)"
+        required: false
+        default: ""
+  push:
+    branches: [main]
+    paths:
+      - "android/**"
+      - "capacitor.config.ts"
+      - "assets/**"
+      - ".github/workflows/app-android.yml"
 
 permissions:
   contents: write
@@ -26,6 +40,8 @@ jobs:
     env:
       APRISCO_VERSION_CODE: ${{ github.run_number }}
       APRISCO_VERSION_NAME: ${{ inputs.versao != '' && inputs.versao || format('1.0.{0}', github.run_number) }}
+      # repositório público onde ficam os lançamentos (padrão: este mesmo)
+      REPO_RELEASES: ${{ vars.APRISCO_RELEASES_REPO != '' && vars.APRISCO_RELEASES_REPO || github.repository }}
     steps:
       - uses: actions/checkout@v4
 
@@ -70,21 +86,31 @@ jobs:
           "$APKSIGNER" verify --print-certs android/app/build/outputs/apk/release/app-release.apk | tee assinatura.txt
           grep -q "CN=Aprisco" assinatura.txt
 
-      - name: Publicar o APK no site
+      - name: Publicar o lançamento
+        env:
+          # para publicar em outro repositório, crie o segredo APRISCO_RELEASES_TOKEN
+          GH_TOKEN: ${{ secrets.APRISCO_RELEASES_TOKEN != '' && secrets.APRISCO_RELEASES_TOKEN || github.token }}
+          NOTAS: ${{ inputs.notas }}
         run: |
-          mkdir -p public/download
-          cp android/app/build/outputs/apk/release/app-release.apk public/download/aprisco.apk
-          TAMANHO=$(stat -c %s public/download/aprisco.apk)
-          SHA=$(sha256sum public/download/aprisco.apk | cut -d' ' -f1)
-          cat > public/download/app.json <<EOF
-          {"versao":"$APRISCO_VERSION_NAME","codigo":$APRISCO_VERSION_CODE,"tamanho":$TAMANHO,"sha256":"$SHA","data":"$(date -u +%Y-%m-%dT%H:%M:%SZ)"}
-          EOF
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -f public/download/aprisco.apk public/download/app.json
-          git commit -m "App Android $APRISCO_VERSION_NAME"
-          git pull --rebase origin main
-          git push origin HEAD:main
+          cp android/app/build/outputs/apk/release/app-release.apk aprisco.apk
+          SHA=$(sha256sum aprisco.apk | cut -d' ' -f1)
+          {
+            echo "<!-- codigo:$APRISCO_VERSION_CODE -->"
+            if [ -n "$NOTAS" ]; then echo "$NOTAS"; else echo "Melhorias e correções."; fi
+            echo
+            echo "Para instalar no Android, baixe **aprisco.apk** e abra o arquivo."
+            echo
+            echo "SHA-256: \`$SHA\`"
+          } > notas.md
+          # o commit só existe quando os lançamentos ficam neste mesmo repositório
+          ALVO=()
+          if [ "$REPO_RELEASES" = "$GITHUB_REPOSITORY" ]; then ALVO=(--target "$GITHUB_SHA"); fi
+          gh release create "v$APRISCO_VERSION_NAME" aprisco.apk \
+            --repo "$REPO_RELEASES" \
+            "${ALVO[@]}" \
+            --title "Aprisco $APRISCO_VERSION_NAME" \
+            --notes-file notas.md \
+            --latest
 
       - name: Guardar o pacote da Play Store
         uses: actions/upload-artifact@v4

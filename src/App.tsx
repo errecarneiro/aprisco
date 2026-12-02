@@ -2,6 +2,7 @@ import { useEffect, type ReactNode } from "react"
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom"
 import { MotionConfig, motion } from "motion/react"
 import { Toaster } from "@/components/ui/sonner"
+import { AvisoAtualizacao } from "@/components/AvisoAtualizacao"
 import { FundoVivo, LogoMarca } from "@/components/Marca"
 import { AppShell } from "@/components/layout/AppShell"
 import { useApp } from "@/lib/store"
@@ -82,6 +83,7 @@ export default function App() {
         <Rotas />
       </BrowserRouter>
       <Toaster position="top-center" richColors closeButton />
+      <AvisoAtualizacao />
     </MotionConfig>
   )
 }

@@ -38,17 +38,20 @@ Igrejas novas já nascem com Berçário, Maternal, Juniores e Pré-adolescentes,
 
 Variáveis em `.env.local` (não vai para o Git): `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY`.
 
-## App Android assinado
+## App Android assinado (GitHub Releases)
 
-O app Android é feito com **Capacitor** (pasta `android/`). Ele abre o site publicado, então cada atualização publicada no Vercel chega na hora para quem tem o app. Um APK novo só é preciso quando mudar algo nativo (ícone, permissões, plugins).
+O app Android é feito com **Capacitor** (pasta `android/`) e é distribuído pelo **GitHub Releases**. O site não é mais instalável pelo navegador (o PWA foi removido; um service worker temporário se desinstala de quem tinha a versão antiga).
 
-- A chave de assinatura fica em `Documents/aprisco-assinatura` (fora do Git). **Guarde uma cópia**: sem ela não dá para atualizar o app com a mesma assinatura.
-- O GitHub Actions (`.github/workflows/app-android.yml`, ação "App Android") monta o APK e o AAB assinados e publica o APK em `public/download/aprisco.apk`. O botão **Baixar app** usa esse arquivo.
-- Segredos necessários no repositório: `APRISCO_KEYSTORE_B64` e `APRISCO_KEYSTORE_SENHA`.
-- O AAB (para a Play Store) fica nos artefatos da execução.
+- **Telas**: o app abre o site publicado, então toda mudança publicada no Vercel chega na hora.
+- **App nativo**: a ação "App Android" (`.github/workflows/app-android.yml`) monta o APK assinado e cria um lançamento `vX.Y.Z` com o arquivo `aprisco.apk`. Roda sozinha quando muda `android/`, `capacitor.config.ts` ou `assets/`, e pode ser rodada à mão (com as notas da versão).
+- **Download**: o QR e o botão Baixar app apontam para `releases/latest/download/aprisco.apk`, que sempre é a versão mais nova (`src/lib/versaoApp.ts`).
+- **Atualização**: ao abrir (e ao voltar para) o app, ele consulta o último lançamento e, se for mais novo, oferece **Atualizar**; o APK novo instala por cima porque tem a mesma assinatura.
+- O repositório dos lançamentos precisa ser **público**. Para usar outro repositório só de lançamentos: troque `REPO_RELEASES` em `src/lib/versaoApp.ts`, crie a variável `APRISCO_RELEASES_REPO` e o segredo `APRISCO_RELEASES_TOKEN` (token com permissão de escrita nesse repositório).
+- Chave de assinatura: `Documents/aprisco-assinatura` (fora do Git; **guarde uma cópia**). Segredos: `APRISCO_KEYSTORE_B64` e `APRISCO_KEYSTORE_SENHA`.
+- O AAB (Play Store) fica nos artefatos de cada execução.
 - Ícones: `node scripts/gerar-icones-android.mjs && npx capacitor-assets generate --android`.
 
-No iPhone, o app é instalado pelo Safari ("Adicionar à Tela de Início"); o botão Baixar app mostra o passo a passo.
+No iPhone, o Aprisco é usado pelo Safari; um app de iPhone exige a App Store (conta Apple de US$ 99/ano e um Mac).
 
 ## Rodar no computador
 
@@ -65,7 +68,7 @@ Abra http://localhost:5173. Para testar no celular na mesma rede Wi-Fi, use o en
 - Tailwind CSS 4 + shadcn/ui
 - Motion (animações), lucide-react (ícones), qrcode.react, jsQR (leitura de QR pela câmera)
 - Zustand (estado, com persistência local)
-- vite-plugin-pwa (instalável no celular) e Capacitor (app Android assinado)
+- Capacitor (app Android assinado, distribuído pelo GitHub Releases)
 
 ## Estrutura
 

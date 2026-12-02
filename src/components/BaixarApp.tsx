@@ -2,15 +2,14 @@ import { useEffect, useState } from "react"
 import { AnimatePresence, motion } from "motion/react"
 import { Capacitor } from "@capacitor/core"
 import { QRCodeSVG } from "qrcode.react"
-import { create } from "zustand"
-import { Check, Download, Monitor, MoreVertical, PlusSquare, Share, ShieldCheck, Smartphone } from "lucide-react"
+import { Check, Download, ShieldCheck } from "lucide-react"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { mola } from "@/lib/motion"
 import { LogoMarca } from "@/components/Marca"
+import { buscarUltimoLancamento, LINK_APK, megabytes, type Lancamento } from "@/lib/versaoApp"
 
-/* ---------- Ambiente ---------- */
 type Aparelho = "android" | "ios" | "computador"
 
 function detectarAparelho(): Aparelho {
@@ -21,38 +20,15 @@ function detectarAparelho(): Aparelho {
   return "computador"
 }
 
-/** Já está rodando como app (Android assinado ou instalado pelo navegador)? */
-export function rodandoComoApp() {
-  return Capacitor.isNativePlatform() || window.matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true
+/** Dentro do app Android não faz sentido oferecer o download */
+export const rodandoNoApp = () => Capacitor.isNativePlatform()
+
+function useLancamento() {
+  const [l, setL] = useState<Lancamento | null | undefined>(undefined)
+  useEffect(() => { void buscarUltimoLancamento().then(setL) }, [])
+  return l
 }
 
-type InfoApk = { versao: string; tamanho: number; data: string } | null
-
-/* O navegador avisa uma única vez que dá para instalar: guardamos o aviso */
-type EventoInstalar = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: "accepted" | "dismissed" }> }
-const useInstalar = create<{ evento: EventoInstalar | null; instalado: boolean; apk: InfoApk | undefined }>(() => ({ evento: null, instalado: false, apk: undefined }))
-if (typeof window !== "undefined") {
-  window.addEventListener("beforeinstallprompt", (e) => {
-    e.preventDefault()
-    useInstalar.setState({ evento: e as EventoInstalar })
-  })
-  window.addEventListener("appinstalled", () => useInstalar.setState({ instalado: true, evento: null }))
-}
-
-let buscandoApk: Promise<void> | null = null
-function useInfoApk() {
-  const apk = useInstalar((s) => s.apk)
-  useEffect(() => {
-    if (apk !== undefined || buscandoApk) return
-    buscandoApk = fetch("/download/app.json", { cache: "no-store" })
-      .then((r) => (r.ok && r.headers.get("content-type")?.includes("json") ? r.json() : null))
-      .then((j) => useInstalar.setState({ apk: j?.versao ? j : null }))
-      .catch(() => useInstalar.setState({ apk: null }))
-  }, [apk])
-  return apk
-}
-
-/* ---------- Botão ---------- */
 /**
  * "cartao": cartão com texto (login, menu lateral, área dos pais)
  * "botao": só o botão
@@ -60,11 +36,10 @@ function useInfoApk() {
 export function BaixarApp({ estilo = "cartao", className }: { estilo?: "cartao" | "botao"; className?: string }) {
   const [aberto, setAberto] = useState(false)
   const [aparelho] = useState(detectarAparelho)
-  const instalado = useInstalar((s) => s.instalado)
-  useInfoApk()
-  if (rodandoComoApp() || instalado) return null
+  // o app existe só para Android: no iPhone, o Aprisco é usado pelo navegador
+  if (rodandoNoApp() || aparelho === "ios") return null
 
-  const texto = aparelho === "android" ? "Baixar app para Android" : aparelho === "ios" ? "Instalar no iPhone" : "Baixar o app"
+  const texto = aparelho === "android" ? "Baixar o app" : "App para Android"
 
   if (estilo === "botao")
     return (
@@ -83,11 +58,11 @@ export function BaixarApp({ estilo = "cartao", className }: { estilo?: "cartao" 
         onClick={() => setAberto(true)}
         className={cn("group relative flex w-full items-center gap-3 overflow-hidden rounded-2xl border bg-card p-3 text-left shadow-sm", className)}
       >
-        <span aria-hidden className="pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white/40 to-transparent opacity-0 group-hover:animate-brilho group-hover:opacity-100 dark:via-white/10" />
+        <span aria-hidden className="pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white/50 to-transparent opacity-0 group-hover:animate-brilho group-hover:opacity-100 dark:via-white/10" />
         <LogoMarca className="size-11" animar={false} />
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-semibold">{texto}</span>
-          <span className="block text-xs text-muted-foreground">Abre direto, em tela cheia, e se atualiza sozinho</span>
+          <span className="block text-xs text-muted-foreground">{aparelho === "android" ? "Assinado, sempre na versão mais nova" : "Aponte o celular para o QR e instale"}</span>
         </span>
         <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-marca text-white shadow-md shadow-primary/25"><Download className="size-4" /></span>
       </motion.button>
@@ -96,7 +71,6 @@ export function BaixarApp({ estilo = "cartao", className }: { estilo?: "cartao" 
   )
 }
 
-/* ---------- Janela com as instruções ---------- */
 function Passo({ n, children }: { n: number; children: React.ReactNode }) {
   return (
     <motion.li initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0, transition: { delay: 0.08 * n } }} className="flex items-start gap-3">
@@ -107,16 +81,9 @@ function Passo({ n, children }: { n: number; children: React.ReactNode }) {
 }
 
 function JanelaBaixar({ aberto, setAberto, aparelho }: { aberto: boolean; setAberto: (v: boolean) => void; aparelho: Aparelho }) {
-  const evento = useInstalar((s) => s.evento)
-  const apk = useInstalar((s) => s.apk)
+  const lancamento = useLancamento()
   const [baixou, setBaixou] = useState(false)
-  const instalarNavegador = async () => {
-    if (!evento) return
-    await evento.prompt()
-    const r = await evento.userChoice
-    if (r.outcome === "accepted") { useInstalar.setState({ evento: null }); setAberto(false) }
-  }
-  const mb = apk ? (apk.tamanho / 1024 / 1024).toFixed(1).replace(".", ",") : ""
+  const info = lancamento ? `Versão ${lancamento.versao} · ${megabytes(lancamento.tamanho)} MB` : "Android · assinado digitalmente"
 
   return (
     <Dialog open={aberto} onOpenChange={(v) => { setAberto(v); if (!v) setBaixou(false) }}>
@@ -130,100 +97,53 @@ function JanelaBaixar({ aberto, setAberto, aparelho }: { aberto: boolean; setAbe
             </motion.div>
             <DialogHeader className="text-left">
               <DialogTitle className="font-display text-2xl text-white">App Aprisco</DialogTitle>
-              <DialogDescription className="text-white/80">
-                {aparelho === "android" ? "Android · assinado digitalmente" : aparelho === "ios" ? "iPhone e iPad" : "Celular e computador"}
-              </DialogDescription>
+              <DialogDescription className="text-white/80">{info}</DialogDescription>
             </DialogHeader>
           </div>
         </div>
 
-        {aparelho === "android" && (
-          <div className="flex flex-col gap-4">
-            {apk ? (
-              <>
-                <Button asChild size="lg" className="h-12 rounded-2xl text-base" onClick={() => setBaixou(true)}>
-                  <a href="/download/aprisco.apk" download="Aprisco.apk"><Download /> Baixar o app ({mb} MB)</a>
-                </Button>
-                <ol className="flex flex-col gap-3">
-                  <Passo n={1}>Toque em <b>Baixar o app</b> e espere terminar.</Passo>
-                  <Passo n={2}>Abra o arquivo <b>Aprisco.apk</b> (na notificação ou em Downloads).</Passo>
-                  <Passo n={3}>Se o Android pedir, toque em <b>Configurações</b> e ligue <b>Permitir desta fonte</b>. Volte e toque em <b>Instalar</b>.</Passo>
-                </ol>
-                <AnimatePresence>
-                  {baixou && (
-                    <motion.p initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} className="flex items-center gap-2 rounded-xl bg-success/12 px-3 py-2 text-sm text-success">
-                      <Check className="size-4" /> Download iniciado. Agora é só abrir o arquivo.
-                    </motion.p>
-                  )}
-                </AnimatePresence>
-                <p className="flex items-start gap-2 text-xs text-muted-foreground">
-                  <ShieldCheck className="mt-0.5 size-4 shrink-0 text-success" />
-                  Versão {apk.versao}. O app é assinado pela igreja e se atualiza sozinho: você instala uma vez só.
-                </p>
-              </>
-            ) : (
-              <p className="rounded-xl bg-muted p-3 text-sm text-muted-foreground">O app de Android está sendo preparado. Enquanto isso, instale pelo navegador:</p>
-            )}
-            {evento ? (
-              <Button variant="outline" className="rounded-xl" onClick={() => void instalarNavegador()}><Smartphone /> Instalar pelo navegador</Button>
-            ) : !apk ? (
-              <ol className="flex flex-col gap-3">
-                <Passo n={1}>No Chrome, toque nos <b>três pontinhos</b> <MoreVertical className="inline size-4" /> no canto de cima.</Passo>
-                <Passo n={2}>Toque em <b>Instalar app</b> ou <b>Adicionar à tela inicial</b>.</Passo>
-              </ol>
-            ) : null}
-          </div>
+        {lancamento === null && (
+          <p className="rounded-xl bg-warning/12 p-3 text-sm">O app está sendo preparado e ainda não tem versão publicada. Tente de novo em alguns minutos.</p>
         )}
 
-        {aparelho === "ios" && (
+        {aparelho === "android" ? (
           <div className="flex flex-col gap-4">
+            <Button asChild size="lg" className="h-12 rounded-2xl text-base" onClick={() => setBaixou(true)}>
+              <a href={LINK_APK}><Download /> Baixar o app</a>
+            </Button>
             <ol className="flex flex-col gap-3">
-              <Passo n={1}>Abra este endereço no <b>Safari</b> (no iPhone só funciona por ele).</Passo>
-              <Passo n={2}>Toque em <b>Compartilhar</b> <Share className="inline size-4 text-primary" /> na barra de baixo.</Passo>
-              <Passo n={3}>Role e toque em <b>Adicionar à Tela de Início</b> <PlusSquare className="inline size-4 text-primary" />, depois em <b>Adicionar</b>.</Passo>
+              <Passo n={1}>Toque em <b>Baixar o app</b> e espere terminar.</Passo>
+              <Passo n={2}>Abra o arquivo <b>aprisco.apk</b> (na notificação ou em Downloads).</Passo>
+              <Passo n={3}>Se o Android pedir, toque em <b>Configurações</b> e ligue <b>Permitir desta fonte</b>. Volte e toque em <b>Instalar</b>.</Passo>
             </ol>
-            <IlustracaoIphone />
-            <p className="text-xs text-muted-foreground">O ícone do Aprisco aparece junto com os seus apps e abre em tela cheia. As atualizações chegam sozinhas.</p>
+            <AnimatePresence>
+              {baixou && (
+                <motion.p initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} className="flex items-center gap-2 rounded-xl bg-success/12 px-3 py-2 text-sm text-success">
+                  <Check className="size-4" /> Download iniciado. Agora é só abrir o arquivo.
+                </motion.p>
+              )}
+            </AnimatePresence>
           </div>
-        )}
-
-        {aparelho === "computador" && (
+        ) : (
           <div className="flex flex-col gap-4">
-            {evento && <Button size="lg" className="h-12 rounded-2xl" onClick={() => void instalarNavegador()}><Monitor /> Instalar neste computador</Button>}
             <div className="flex items-center gap-4 rounded-2xl border p-4">
-              <div className="rounded-xl bg-white p-2 ring-1 ring-neutral-200"><QRCodeSVG value={window.location.origin} size={108} level="M" /></div>
+              <motion.div initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={mola} className="shrink-0 rounded-xl bg-white p-2 ring-1 ring-neutral-200">
+                <QRCodeSVG value={LINK_APK} size={128} level="M" />
+              </motion.div>
               <div className="text-sm">
-                <div className="font-semibold">No celular</div>
-                <p className="text-muted-foreground">Aponte a câmera para o código. No Android, toque em <b>Baixar app</b>; no iPhone, siga os passos do Safari.</p>
+                <div className="font-semibold">Aponte a câmera do Android</div>
+                <p className="text-muted-foreground">O código baixa direto a versão mais nova do app. Depois é só abrir o arquivo e tocar em <b>Instalar</b>.</p>
               </div>
             </div>
-            {apk && (
-              <Button asChild variant="outline" className="rounded-xl">
-                <a href="/download/aprisco.apk" download="Aprisco.apk"><Download /> Baixar o APK do Android ({mb} MB)</a>
-              </Button>
-            )}
+            <Button asChild variant="outline" className="rounded-xl"><a href={LINK_APK}><Download /> Baixar o arquivo aprisco.apk</a></Button>
           </div>
         )}
+
+        <p className="flex items-start gap-2 text-xs text-muted-foreground">
+          <ShieldCheck className="mt-0.5 size-4 shrink-0 text-success" />
+          Assinado digitalmente pela igreja. As telas se atualizam sozinhas; quando sair uma versão nova do app, ele mesmo avisa.
+        </p>
       </DialogContent>
     </Dialog>
-  )
-}
-
-/** Desenho simples da barra do Safari com o botão Compartilhar em destaque */
-function IlustracaoIphone() {
-  return (
-    <div className="mx-auto w-full max-w-[260px] rounded-[28px] border-[6px] border-foreground/85 bg-background p-2 shadow-lg">
-      <div className="flex h-24 items-center justify-center rounded-2xl bg-muted/60">
-        <LogoMarca className="size-10" animar={false} />
-      </div>
-      <div className="mt-2 flex items-center justify-around rounded-xl bg-muted px-2 py-2 text-muted-foreground">
-        <span className="text-lg">‹</span>
-        <span className="text-lg">›</span>
-        <motion.span animate={{ scale: [1, 1.25, 1] }} transition={{ duration: 1.4, repeat: Infinity }} className="grid size-8 place-items-center rounded-lg bg-primary/15 text-primary ring-2 ring-primary/40">
-          <Share className="size-4" />
-        </motion.span>
-        <span className="text-lg">⧉</span>
-      </div>
-    </div>
   )
 }
