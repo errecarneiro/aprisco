@@ -9,8 +9,10 @@ import { iniciais } from "@/lib/format"
 import { useApp, useIgrejaAtual, useJanelas } from "@/lib/store"
 import { ROTULO_PAPEL, type Papel } from "@/lib/types"
 import { Janelas } from "@/components/janelas/Janelas"
+import { FundoVivo, LogoMarca } from "@/components/Marca"
+import { BaixarApp } from "@/components/BaixarApp"
 
-type ItemNav = { to: string; rotulo: string; curto?: string; icone: LucideIcon; papeis: Papel[] }
+type ItemNav = { to: string; rotulo: string; curto?: string; icone: LucideIcon; papeis: Papel[]; gestao?: boolean }
 
 const TODOS: Papel[] = ["desenvolvedor", "admin", "equipe", "responsavel"]
 const EQUIPE: Papel[] = ["desenvolvedor", "admin", "equipe"]
@@ -22,30 +24,23 @@ const NAV: ItemNav[] = [
   { to: "/checkin", rotulo: "Check-in", icone: QrCode, papeis: EQUIPE },
   { to: "/pais", rotulo: "Meus filhos", icone: Smartphone, papeis: ["responsavel"] },
   { to: "/agenda", rotulo: "Agenda", icone: CalendarDays, papeis: TODOS },
-  { to: "/financeiro", rotulo: "Financeiro", curto: "Caixa", icone: Wallet, papeis: ADMIN },
   { to: "/pais", rotulo: "Área dos pais", icone: Smartphone, papeis: EQUIPE },
-  { to: "/acessos", rotulo: "Acessos", icone: KeyRound, papeis: ADMIN },
-  { to: "/configuracoes", rotulo: "Configurações", icone: Settings, papeis: ADMIN },
-  { to: "/igrejas", rotulo: "Igrejas", icone: Building2, papeis: ["desenvolvedor"] },
+  { to: "/financeiro", rotulo: "Financeiro", curto: "Caixa", icone: Wallet, papeis: ADMIN, gestao: true },
+  { to: "/acessos", rotulo: "Acessos", icone: KeyRound, papeis: ADMIN, gestao: true },
+  { to: "/configuracoes", rotulo: "Configurações", icone: Settings, papeis: ADMIN, gestao: true },
+  { to: "/igrejas", rotulo: "Igrejas", icone: Building2, papeis: ["desenvolvedor"], gestao: true },
 ]
+/** páginas que no celular ficam no menu do perfil */
+const NO_MENU = ["/acessos", "/configuracoes", "/igrejas"]
 
 function Logo() {
   const igreja = useIgrejaAtual()
   return (
     <div className="flex items-center gap-3">
-      <motion.div
-        whileHover={{ rotate: -6, scale: 1.05 }}
-        transition={mola}
-        className="grid size-10 place-items-center rounded-2xl bg-primary text-primary-foreground shadow-md shadow-primary/25"
-      >
-        <svg viewBox="0 0 32 32" className="size-6" aria-hidden>
-          <path d="M7 24V14.5L16 8l9 6.5V24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinejoin="round" />
-          <path d="M12.5 24v-5h7v5" fill="none" stroke="var(--sun)" strokeWidth="2.6" strokeLinejoin="round" />
-        </svg>
-      </motion.div>
+      <LogoMarca />
       <div className="min-w-0">
-        <div className="font-display text-lg font-extrabold leading-none">Aprisco</div>
-        <div className="mt-0.5 max-w-[170px] truncate text-xs text-muted-foreground">{igreja?.nome}</div>
+        <div className="font-display text-lg font-extrabold leading-none tracking-tight">Aprisco</div>
+        <div className="mt-1 max-w-[170px] truncate text-xs text-muted-foreground">{igreja?.nome}</div>
       </div>
     </div>
   )
@@ -57,10 +52,11 @@ function MenuUsuario({ alinhar = "end", completo }: { alinhar?: "start" | "end";
   const nome = perfil?.nome || sessao?.user.email || ""
   const podeTrocar = igrejas.length > 1 || !!perfil?.desenvolvedor
   const irPara = useNavigate()
+  const paginas = papel ? NAV.filter((n) => n.papeis.includes(papel) && NO_MENU.includes(n.to)) : []
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger className={cn("flex items-center gap-3 rounded-2xl text-left outline-none focus-visible:ring-2 focus-visible:ring-ring", completo && "w-full p-2 hover:bg-sidebar-accent")}>
-        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-warm font-display text-sm font-bold">{iniciais(nome)}</span>
+      <DropdownMenuTrigger className={cn("flex items-center gap-3 rounded-2xl text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring", completo && "w-full p-2 hover:bg-muted/70")}>
+        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-marca-quente font-display text-sm font-bold text-white shadow-md shadow-sun/30">{iniciais(nome)}</span>
         {completo && (
           <span className="min-w-0 flex-1">
             <span className="block truncate text-sm font-semibold">{nome}</span>
@@ -68,34 +64,30 @@ function MenuUsuario({ alinhar = "end", completo }: { alinhar?: "start" | "end";
           </span>
         )}
       </DropdownMenuTrigger>
-      <DropdownMenuContent align={alinhar} className="w-56 rounded-xl">
+      <DropdownMenuContent align={alinhar} className="w-60 rounded-2xl p-1.5">
         <DropdownMenuLabel>
           <div className="truncate">{nome}</div>
           <div className="truncate text-xs font-normal text-muted-foreground">{sessao?.user.email}</div>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
-        <div className="px-2 py-1.5 text-xs">
+        <div className="mx-1 my-1 rounded-xl bg-muted/70 px-2.5 py-2 text-xs">
           <div className="text-muted-foreground">Igreja atual</div>
           <div className="truncate font-semibold">{igreja?.nome}</div>
           <div className="text-muted-foreground">{papel && ROTULO_PAPEL[papel]}</div>
         </div>
-        {papel && NAV.filter((n) => n.papeis.includes(papel) && ["/acessos", "/configuracoes", "/igrejas"].includes(n.to)).length > 0 && (
-          <>
-            <DropdownMenuSeparator />
-            {NAV.filter((n) => papel && n.papeis.includes(papel) && ["/acessos", "/configuracoes", "/igrejas"].includes(n.to)).map((n) => (
-              <DropdownMenuItem key={n.to} onClick={() => irPara(n.to)}>
-                <n.icone /> {n.rotulo}
-              </DropdownMenuItem>
-            ))}
-          </>
-        )}
+        {paginas.length > 0 && <DropdownMenuSeparator />}
+        {paginas.map((n) => (
+          <DropdownMenuItem key={n.to} className="rounded-lg" onClick={() => irPara(n.to)}>
+            <n.icone /> {n.rotulo}
+          </DropdownMenuItem>
+        ))}
         {podeTrocar && (
-          <DropdownMenuItem onClick={() => void escolherIgreja(null)}>
+          <DropdownMenuItem className="rounded-lg" onClick={() => void escolherIgreja(null)}>
             <ArrowLeftRight /> Trocar de igreja
           </DropdownMenuItem>
         )}
         <DropdownMenuSeparator />
-        <DropdownMenuItem onClick={() => void sair()} className="text-destructive focus:text-destructive">
+        <DropdownMenuItem onClick={() => void sair()} className="rounded-lg text-destructive focus:text-destructive">
           <LogOut /> Sair
         </DropdownMenuItem>
       </DropdownMenuContent>
@@ -110,6 +102,45 @@ function RotaCongelada() {
   return congelada
 }
 
+function ItemLateral({ item: { to, rotulo, icone: Icone }, presentes }: { item: ItemNav; presentes: number }) {
+  return (
+    <NavLink to={to} end={to === "/"} className="relative rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-ring">
+      {({ isActive }) => (
+        <motion.div
+          whileHover={{ x: isActive ? 0 : 3 }}
+          transition={mola}
+          className={cn("relative flex items-center gap-3 px-2.5 py-2 text-sm font-medium transition-colors", isActive ? "text-white" : "text-muted-foreground hover:text-foreground")}
+        >
+          {isActive && <motion.span layoutId="nav-ativo" transition={mola} className="absolute inset-0 rounded-2xl bg-marca shadow-lg shadow-primary/30" />}
+          <span className={cn("relative grid size-8 place-items-center rounded-xl transition-colors", isActive ? "bg-white/20" : "bg-muted/80")}>
+            <Icone className="size-[17px]" />
+          </span>
+          <span className="relative">{rotulo}</span>
+          {to === "/checkin" && presentes > 0 && (
+            <span className={cn("relative ml-auto rounded-full px-2 text-xs font-semibold tabular", isActive ? "bg-white/20" : "bg-success/15 text-success")}>{presentes}</span>
+          )}
+        </motion.div>
+      )}
+    </NavLink>
+  )
+}
+
+function Aba({ to, rotulo, curto, icone: Icone }: ItemNav) {
+  return (
+    <NavLink to={to} end={to === "/"} className="flex justify-center">
+      {({ isActive }) => (
+        <motion.div whileTap={{ scale: 0.88 }} className={cn("relative flex flex-col items-center gap-0.5 px-3 py-1.5 text-[11px] font-semibold transition-colors", isActive ? "text-primary" : "text-muted-foreground")}>
+          {isActive && <motion.span layoutId="aba-ativa" transition={mola} className="absolute inset-0 rounded-2xl bg-primary/12" />}
+          <motion.span animate={isActive ? { y: -1, scale: 1.08 } : { y: 0, scale: 1 }} transition={mola} className="relative">
+            <Icone className="size-[22px]" strokeWidth={isActive ? 2.4 : 2} />
+          </motion.span>
+          <span className="relative">{curto ?? rotulo}</span>
+        </motion.div>
+      )}
+    </NavLink>
+  )
+}
+
 export function AppShell() {
   const { pathname } = useLocation()
   const papel = useApp((s) => s.papel ?? "responsavel")
@@ -118,56 +149,45 @@ export function AppShell() {
   const equipe = papel !== "responsavel"
 
   const itens = NAV.filter((n) => n.papeis.includes(papel))
+  const diaADia = itens.filter((n) => !n.gestao)
+  const gestao = itens.filter((n) => n.gestao)
   // Barra inferior do celular: no máximo 4 itens + botão central de check-in para a equipe
-  const abas = equipe ? itens.filter((n) => ["/", "/criancas", "/agenda", "/financeiro"].includes(n.to)) : itens
+  const abas = equipe ? itens.filter((n) => ["/", "/criancas", "/agenda", "/financeiro"].includes(n.to)) : itens.filter((n) => !NO_MENU.includes(n.to))
   const metade = Math.ceil(abas.length / 2)
 
-  const Aba = ({ to, rotulo, curto, icone: Icone }: ItemNav) => (
-    <NavLink key={to} to={to} end={to === "/"} className="flex justify-center">
-      {({ isActive }) => (
-        <motion.div whileTap={{ scale: 0.88 }} className={cn("relative flex flex-col items-center gap-1 px-3 py-1.5 text-[11px] font-semibold", isActive ? "text-primary" : "text-muted-foreground")}>
-          {isActive && <motion.span layoutId="aba-ativa" transition={mola} className="absolute inset-0 rounded-xl bg-primary/10" />}
-          <Icone className="relative size-[22px]" />
-          <span className="relative">{curto ?? rotulo}</span>
-        </motion.div>
-      )}
-    </NavLink>
-  )
-
   return (
-    <div className="min-h-dvh md:grid md:grid-cols-[264px_1fr]">
+    <div className="relative min-h-dvh md:grid md:grid-cols-[272px_1fr]">
+      <FundoVivo />
+
       {/* Barra lateral (computador) */}
-      <aside className="sticky top-0 hidden h-dvh flex-col gap-8 border-r bg-sidebar px-4 py-6 md:flex">
+      <aside className="vidro sticky top-0 hidden h-dvh flex-col gap-6 overflow-y-auto border-r px-4 py-6 md:flex">
         <div className="px-2"><Logo /></div>
         <nav className="flex flex-col gap-1">
-          {itens.map(({ to, rotulo, icone: Icone }) => (
-            <NavLink key={to + rotulo} to={to} end={to === "/"} className="relative rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring">
-              {({ isActive }) => (
-                <div className={cn("relative flex items-center gap-3 px-3 py-2.5 text-sm font-medium transition-colors", isActive ? "text-primary-foreground" : "text-muted-foreground hover:text-foreground")}>
-                  {isActive && <motion.span layoutId="nav-ativo" transition={mola} className="absolute inset-0 rounded-xl bg-primary shadow-md shadow-primary/25" />}
-                  <Icone className="relative size-[18px]" />
-                  <span className="relative">{rotulo}</span>
-                  {to === "/checkin" && presentes > 0 && (
-                    <span className={cn("relative ml-auto rounded-full px-2 text-xs font-semibold tabular", isActive ? "bg-white/20" : "bg-success/15 text-success")}>{presentes}</span>
-                  )}
-                </div>
-              )}
-            </NavLink>
-          ))}
+          <div className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground/80">Dia a dia</div>
+          {diaADia.map((n) => <ItemLateral key={n.to + n.rotulo} item={n} presentes={presentes} />)}
+          {gestao.length > 0 && (
+            <>
+              <div className="px-3 pb-1 pt-4 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground/80">Gestão</div>
+              {gestao.map((n) => <ItemLateral key={n.to + n.rotulo} item={n} presentes={presentes} />)}
+            </>
+          )}
         </nav>
-        <div className="mt-auto border-t pt-4">
-          <MenuUsuario alinhar="start" completo />
+        <div className="mt-auto flex flex-col gap-3">
+          <BaixarApp />
+          <div className="border-t pt-3">
+            <MenuUsuario alinhar="start" completo />
+          </div>
         </div>
       </aside>
 
       <div className="min-w-0">
         {/* Topo (celular) */}
-        <header className="pt-safe sticky top-0 z-30 border-b bg-background/80 backdrop-blur-xl md:hidden">
+        <header className="pt-safe vidro sticky top-0 z-30 border-b md:hidden">
           <div className="flex h-16 items-center justify-between px-4">
             <Logo />
             <div className="flex items-center gap-2">
               {equipe && (
-                <NavLink to="/pais" className="grid size-10 place-items-center rounded-xl border bg-card text-muted-foreground" aria-label="Área dos pais">
+                <NavLink to="/pais" className="grid size-10 place-items-center rounded-xl border bg-card text-muted-foreground shadow-sm" aria-label="Área dos pais">
                   <Smartphone className="size-5" />
                 </NavLink>
               )}
@@ -176,7 +196,7 @@ export function AppShell() {
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-6xl px-4 pb-32 pt-5 sm:px-6 md:px-8 md:pb-12 md:pt-8">
+        <main className="mx-auto w-full max-w-6xl px-4 pb-36 pt-5 sm:px-6 md:px-8 md:pb-12 md:pt-8">
           <AnimatePresence mode="wait" initial={false}>
             <motion.div key={pathname} variants={pagina} initial="inicial" animate="entra" exit="sai">
               <RotaCongelada />
@@ -185,24 +205,26 @@ export function AppShell() {
         </main>
       </div>
 
-      {/* Barra de abas (celular) */}
-      <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t bg-card/90 backdrop-blur-xl md:hidden">
-        <div className="grid h-[68px] items-center px-2" style={{ gridTemplateColumns: `repeat(${abas.length + (equipe ? 1 : 0)}, minmax(0, 1fr))` }}>
-          {abas.slice(0, equipe ? metade : abas.length).map((a) => <Aba key={a.to} {...a} />)}
+      {/* Barra de abas flutuante (celular) */}
+      <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 px-3 pb-3 md:hidden">
+        <div className="vidro grid h-[70px] items-center rounded-[28px] border px-1.5 shadow-xl" style={{ gridTemplateColumns: `repeat(${abas.length + (equipe ? 1 : 0)}, minmax(0, 1fr))` }}>
+          {abas.slice(0, equipe ? metade : abas.length).map((a) => <Aba key={a.to + a.rotulo} {...a} />)}
           {equipe && (
             <div className="flex justify-center">
               <motion.button
-                whileTap={{ scale: 0.9 }}
+                whileTap={{ scale: 0.88 }}
+                whileHover={{ y: -2 }}
                 transition={mola}
                 onClick={() => abrirCheckin(true)}
-                className="-mt-7 grid size-14 place-items-center rounded-2xl bg-primary text-primary-foreground shadow-lg shadow-primary/35 ring-4 ring-background"
+                className="relative -mt-9 grid size-[60px] place-items-center rounded-[22px] bg-marca text-white shadow-xl shadow-primary/40 ring-[5px] ring-background"
                 aria-label="Fazer check-in"
               >
+                <motion.span aria-hidden className="absolute inset-0 rounded-[22px] ring-2 ring-primary/50" animate={{ scale: [1, 1.35], opacity: [0.7, 0] }} transition={{ duration: 2.2, repeat: Infinity, ease: "easeOut" }} />
                 <QrCode className="size-6" />
               </motion.button>
             </div>
           )}
-          {equipe && abas.slice(metade).map((a) => <Aba key={a.to} {...a} />)}
+          {equipe && abas.slice(metade).map((a) => <Aba key={a.to + a.rotulo} {...a} />)}
         </div>
       </nav>
 

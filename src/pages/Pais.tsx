@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react"
 import { AnimatePresence, motion } from "motion/react"
-import { Bell, CalendarDays, HeartHandshake, QrCode } from "lucide-react"
+import { Bell, CalendarDays, HeartHandshake, QrCode, Smartphone } from "lucide-react"
 import { QRCodeSVG } from "qrcode.react"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useApp } from "@/lib/store"
@@ -8,6 +8,7 @@ import { DIAS, fmtHora, hoje, idadeTexto, MESES, parseData, primeiroNome, salaDa
 import { mola } from "@/lib/motion"
 import { AvatarCrianca, CabecalhoPagina, EtiquetaSeguranca, SeloExemplo } from "@/components/comum"
 import { qrFamilia } from "@/components/LeitorQR"
+import { BaixarApp } from "@/components/BaixarApp"
 import { ItemOcorrencia } from "@/components/janelas/Janelas"
 
 export default function Pais() {
@@ -28,7 +29,7 @@ export default function Pais() {
   return (
     <div className="flex flex-col gap-6">
       {!ehResponsavel && (
-        <CabecalhoPagina
+        <CabecalhoPagina icone={<Smartphone />}
           selo={<SeloExemplo>Simulação do celular dos pais</SeloExemplo>}
           titulo="Área dos pais"
           descricao="É isso que o responsável vê no próprio celular."
@@ -86,6 +87,8 @@ export default function Pais() {
                 </AnimatePresence>
               </motion.button>
             )}
+
+            {ehResponsavel && <BaixarApp />}
 
             {filhos.length === 0 && (
               <div className="flex flex-col items-center gap-2 rounded-3xl border bg-card p-6 text-center">

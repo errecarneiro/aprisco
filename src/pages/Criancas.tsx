@@ -31,7 +31,7 @@ export default function Criancas() {
 
   return (
     <div className="flex flex-col gap-5">
-      <CabecalhoPagina
+      <CabecalhoPagina icone={<Users />}
         titulo="Crianças"
         descricao={`${criancas.length} crianças cadastradas`}
         acoes={<Button onClick={() => abrirNovaCrianca(true)} className="h-11 rounded-2xl px-5"><UserPlus /> Cadastrar</Button>}

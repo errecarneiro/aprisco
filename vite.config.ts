@@ -27,7 +27,8 @@ export default defineConfig({
           { src: 'maskable-icon-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
-      workbox: { navigateFallback: '/index.html' },
+      // o APK e as informações da versão não podem cair no app (são arquivos de verdade)
+      workbox: { navigateFallback: '/index.html', navigateFallbackDenylist: [/^\/download\//] },
     }),
   ],
   resolve: {

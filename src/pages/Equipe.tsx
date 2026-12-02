@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react"
 import { AnimatePresence, motion } from "motion/react"
-import { Clock, Link2, ShieldCheck, Trash2, UserPlus } from "lucide-react"
+import { Clock, KeyRound, Link2, ShieldCheck, Trash2, UserPlus } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -43,7 +43,7 @@ export default function Acessos() {
 
   return (
     <div className="flex flex-col gap-6">
-      <CabecalhoPagina
+      <CabecalhoPagina icone={<KeyRound />}
         titulo="Acessos"
         descricao={`Quem pode entrar no Aprisco da ${igreja?.nome ?? "igreja"} e o que cada um pode fazer.`}
         acoes={<Button onClick={() => setConvite({ aberta: true })} className="h-11 rounded-2xl px-5 shadow-md shadow-primary/25"><UserPlus /> Dar acesso</Button>}

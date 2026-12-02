@@ -24,3 +24,8 @@ dist-ssr
 *.sw?
 
 dev-dist
+
+# Chave de assinatura do app (nunca no Git)
+*.p12
+*.jks
+*.keystore

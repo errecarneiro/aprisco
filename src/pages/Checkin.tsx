@@ -26,7 +26,7 @@ export default function Checkin() {
 
   return (
     <div className="flex flex-col gap-6">
-      <CabecalhoPagina
+      <CabecalhoPagina icone={<QrCode />}
         titulo="Check-in e saída"
         descricao={<>Agora · <b className="text-foreground"><NumeroAnimado valor={ativos.length} /></b> nas salas</>}
         acoes={

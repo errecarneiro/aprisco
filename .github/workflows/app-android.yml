@@ -1,0 +1,96 @@
+# Monta o app Android assinado e publica o APK no site (public/download).
+# Rodar em: GitHub > Actions > "App Android" > Run workflow
+# Só é preciso rodar de novo quando mudar algo nativo (ícone, permissões, plugins):
+# o conteúdo do app vem do site publicado e se atualiza sozinho.
+name: App Android
+
+on:
+  workflow_dispatch:
+    inputs:
+      versao:
+        description: "Versão para mostrar (ex.: 1.1)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: app-android
+  cancel-in-progress: false
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      APRISCO_VERSION_CODE: ${{ github.run_number }}
+      APRISCO_VERSION_NAME: ${{ inputs.versao != '' && inputs.versao || format('1.0.{0}', github.run_number) }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Instalar dependências e montar o site
+        run: |
+          npm ci
+          npm run build
+          npx cap sync android
+        env:
+          VITE_SUPABASE_URL: https://mpuqhnttlpqifbpvuylm.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_VR69WD9vNxrXsAhdwyImRw_9dW7KeGI
+
+      - name: Preparar a chave de assinatura
+        env:
+          CHAVE_B64: ${{ secrets.APRISCO_KEYSTORE_B64 }}
+        run: |
+          if [ -z "$CHAVE_B64" ]; then echo "::error::Falta o segredo APRISCO_KEYSTORE_B64"; exit 1; fi
+          echo "$CHAVE_B64" | base64 -d > "$RUNNER_TEMP/aprisco.p12"
+          echo "APRISCO_KEYSTORE=$RUNNER_TEMP/aprisco.p12" >> "$GITHUB_ENV"
+
+      - name: Montar APK e AAB assinados
+        working-directory: android
+        env:
+          APRISCO_KEYSTORE_SENHA: ${{ secrets.APRISCO_KEYSTORE_SENHA }}
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleRelease bundleRelease
+
+      - name: Conferir a assinatura
+        run: |
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$APKSIGNER" verify --print-certs android/app/build/outputs/apk/release/app-release.apk | tee assinatura.txt
+          grep -q "CN=Aprisco" assinatura.txt
+
+      - name: Publicar o APK no site
+        run: |
+          mkdir -p public/download
+          cp android/app/build/outputs/apk/release/app-release.apk public/download/aprisco.apk
+          TAMANHO=$(stat -c %s public/download/aprisco.apk)
+          SHA=$(sha256sum public/download/aprisco.apk | cut -d' ' -f1)
+          cat > public/download/app.json <<EOF
+          {"versao":"$APRISCO_VERSION_NAME","codigo":$APRISCO_VERSION_CODE,"tamanho":$TAMANHO,"sha256":"$SHA","data":"$(date -u +%Y-%m-%dT%H:%M:%SZ)"}
+          EOF
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f public/download/aprisco.apk public/download/app.json
+          git commit -m "App Android $APRISCO_VERSION_NAME"
+          git pull --rebase origin main
+          git push origin HEAD:main
+
+      - name: Guardar o pacote da Play Store
+        uses: actions/upload-artifact@v4
+        with:
+          name: aprisco-${{ env.APRISCO_VERSION_NAME }}
+          path: |
+            android/app/build/outputs/bundle/release/app-release.aab
+            android/app/build/outputs/apk/release/app-release.apk
+          retention-days: 90

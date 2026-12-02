@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from "react"
 import { AnimatePresence, motion } from "motion/react"
-import { ArrowDownLeft, ArrowUpRight, Plus, Scale } from "lucide-react"
+import { ArrowDownLeft, ArrowUpRight, Plus, Scale, Wallet } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -42,7 +42,7 @@ export default function Financeiro() {
 
   return (
     <div className="flex flex-col gap-6">
-      <CabecalhoPagina
+      <CabecalhoPagina icone={<Wallet />}
         titulo="Financeiro"
         descricao="Dízimos, ofertas e despesas"
         acoes={

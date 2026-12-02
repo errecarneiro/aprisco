@@ -111,13 +111,26 @@ export function TrocarFoto({ tipo, id, children, className }: { tipo: "c" | "r";
   )
 }
 
-export function CabecalhoPagina({ titulo, descricao, acoes, selo }: { titulo: string; descricao?: ReactNode; acoes?: ReactNode; selo?: ReactNode }) {
+export function CabecalhoPagina({ titulo, descricao, acoes, selo, icone }: { titulo: string; descricao?: ReactNode; acoes?: ReactNode; selo?: ReactNode; icone?: ReactNode }) {
   return (
     <div className="flex flex-wrap items-end justify-between gap-4">
-      <div className="min-w-0">
-        {selo}
-        <h1 className="text-2xl font-extrabold md:text-3xl">{titulo}</h1>
-        {descricao && <p className="mt-1 text-muted-foreground">{descricao}</p>}
+      <div className="flex min-w-0 items-center gap-4">
+        {icone && (
+          <motion.div
+            initial={{ scale: 0.6, rotate: -10, opacity: 0 }}
+            animate={{ scale: 1, rotate: 0, opacity: 1 }}
+            transition={{ type: "spring", stiffness: 380, damping: 22 }}
+            className="relative hidden size-14 shrink-0 place-items-center overflow-hidden rounded-[20px] bg-marca text-white shadow-lg shadow-primary/30 sm:grid [&_svg]:size-6"
+          >
+            <span aria-hidden className="absolute -right-3 -top-3 size-8 rounded-full bg-sun/50 blur-md" />
+            <span className="relative">{icone}</span>
+          </motion.div>
+        )}
+        <div className="min-w-0">
+          {selo}
+          <h1 className="text-2xl font-extrabold md:text-[2rem] md:leading-tight">{titulo}</h1>
+          {descricao && <p className="mt-1 text-muted-foreground">{descricao}</p>}
+        </div>
       </div>
       {acoes && <div className="flex flex-wrap gap-2">{acoes}</div>}
     </div>

@@ -141,7 +141,7 @@ export default function Igrejas() {
   const [excluir, setExcluir] = useState<Igreja | null>(null)
   return (
     <div className="flex flex-col gap-6">
-      <CabecalhoPagina
+      <CabecalhoPagina icone={<Building2 />}
         titulo="Igrejas"
         descricao="Como desenvolvedor, você vê todas as igrejas do sistema."
         acoes={<Button onClick={() => setNova(true)} className="h-11 rounded-2xl px-5"><Plus /> Nova igreja</Button>}

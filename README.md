@@ -38,6 +38,18 @@ Igrejas novas já nascem com Berçário, Maternal, Juniores e Pré-adolescentes,
 
 Variáveis em `.env.local` (não vai para o Git): `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY`.
 
+## App Android assinado
+
+O app Android é feito com **Capacitor** (pasta `android/`). Ele abre o site publicado, então cada atualização publicada no Vercel chega na hora para quem tem o app. Um APK novo só é preciso quando mudar algo nativo (ícone, permissões, plugins).
+
+- A chave de assinatura fica em `Documents/aprisco-assinatura` (fora do Git). **Guarde uma cópia**: sem ela não dá para atualizar o app com a mesma assinatura.
+- O GitHub Actions (`.github/workflows/app-android.yml`, ação "App Android") monta o APK e o AAB assinados e publica o APK em `public/download/aprisco.apk`. O botão **Baixar app** usa esse arquivo.
+- Segredos necessários no repositório: `APRISCO_KEYSTORE_B64` e `APRISCO_KEYSTORE_SENHA`.
+- O AAB (para a Play Store) fica nos artefatos da execução.
+- Ícones: `node scripts/gerar-icones-android.mjs && npx capacitor-assets generate --android`.
+
+No iPhone, o app é instalado pelo Safari ("Adicionar à Tela de Início"); o botão Baixar app mostra o passo a passo.
+
 ## Rodar no computador
 
 ```powershell
@@ -53,7 +65,7 @@ Abra http://localhost:5173. Para testar no celular na mesma rede Wi-Fi, use o en
 - Tailwind CSS 4 + shadcn/ui
 - Motion (animações), lucide-react (ícones), qrcode.react, jsQR (leitura de QR pela câmera)
 - Zustand (estado, com persistência local)
-- vite-plugin-pwa (instalável no celular)
+- vite-plugin-pwa (instalável no celular) e Capacitor (app Android assinado)
 
 ## Estrutura
 

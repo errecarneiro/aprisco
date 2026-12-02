@@ -1,9 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react"
 import { AnimatePresence, motion } from "motion/react"
 import { toast } from "sonner"
-import {
-  ArrowDown, ArrowUp, Building2, CalendarDays, DoorOpen, EyeOff, Loader2, MapPin, Pencil, Plus, QrCode, Trash2, TriangleAlert, Users, Wallet, X,
-} from "lucide-react"
+import { ArrowDown, ArrowUp, Building2, CalendarDays, DoorOpen, EyeOff, Loader2, MapPin, Pencil, Plus, QrCode, Settings, Trash2, TriangleAlert, Users, Wallet, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -33,7 +31,7 @@ export default function Configuracoes() {
   if (!igreja) return null
   return (
     <div className="flex flex-col gap-6">
-      <CabecalhoPagina titulo="Configurações" descricao={`Como o Aprisco funciona na ${igreja.nome}.`} />
+      <CabecalhoPagina icone={<Settings />} titulo="Configurações" descricao={`Como o Aprisco funciona na ${igreja.nome}.`} />
       <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
         <div className="inline-flex gap-1 rounded-2xl bg-muted p-1">
           {ABAS.map((a) => (

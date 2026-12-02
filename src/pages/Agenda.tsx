@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react"
 import { AnimatePresence, motion } from "motion/react"
-import { CalendarPlus, Clock, MapPin, Plus } from "lucide-react"
+import { CalendarDays, CalendarPlus, Clock, MapPin, Plus } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -57,7 +57,7 @@ export default function Agenda() {
 
   return (
     <div className="flex flex-col gap-6">
-      <CabecalhoPagina titulo="Agenda" descricao="Cultos, ensaios e eventos da igreja" acoes={equipe && <Button onClick={() => setNovo(true)} className="h-11 rounded-2xl px-5"><CalendarPlus /> Novo evento</Button>} />
+      <CabecalhoPagina icone={<CalendarDays />} titulo="Agenda" descricao="Cultos, ensaios e eventos da igreja" acoes={equipe && <Button onClick={() => setNovo(true)} className="h-11 rounded-2xl px-5"><CalendarPlus /> Novo evento</Button>} />
 
       <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
         {["Todos", ...tipos].map((t) => (

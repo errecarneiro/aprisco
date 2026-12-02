@@ -1,6 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from "react"
 import { AnimatePresence, motion } from "motion/react"
-import { Building2, ChevronRight, KeyRound, Loader2, LogOut, MailCheck, Plus, ShieldQuestion } from "lucide-react"
+import { Building2, CalendarDays, Check, ChevronRight, HandHeart, KeyRound, Loader2, LogOut, MailCheck, Plus, QrCode, ShieldCheck, ShieldQuestion, Sparkles } from "lucide-react"
+import { QRCodeSVG } from "qrcode.react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -10,27 +11,111 @@ import { useApp } from "@/lib/store"
 import { mola } from "@/lib/motion"
 import { ROTULO_PAPEL } from "@/lib/types"
 import { NovaIgreja } from "@/pages/Igrejas"
+import { FundoVivo, LogoMarca } from "@/components/Marca"
+import { BaixarApp } from "@/components/BaixarApp"
 
 /** Moldura das telas de acesso (login, senha, escolha de igreja) */
-function TelaAcesso({ titulo, subtitulo, children, rodape }: { titulo: string; subtitulo?: string; children: ReactNode; rodape?: ReactNode }) {
+function CartaoFlutuante({ className, atraso = 0, children }: { className?: string; atraso?: number; children: ReactNode }) {
   return (
-    <div className="relative grid min-h-dvh place-items-center overflow-clip px-4 py-10">
-      <motion.div aria-hidden className="pointer-events-none absolute -left-24 -top-24 size-96 rounded-full bg-primary/15 blur-3xl" animate={{ scale: [1, 1.1, 1] }} transition={{ duration: 9, repeat: Infinity }} />
-      <motion.div aria-hidden className="pointer-events-none absolute -bottom-32 -right-16 size-96 rounded-full bg-sun/25 blur-3xl" animate={{ scale: [1.1, 1, 1.1] }} transition={{ duration: 11, repeat: Infinity }} />
-      <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={mola} className="relative w-full max-w-sm">
-        <div className="mb-8 flex flex-col items-center text-center">
-          <motion.div initial={{ scale: 0.5, rotate: -12 }} animate={{ scale: 1, rotate: 0 }} transition={{ ...mola, delay: 0.1 }} className="mb-4 grid size-16 place-items-center rounded-3xl bg-primary text-primary-foreground shadow-xl shadow-primary/30">
-            <svg viewBox="0 0 32 32" className="size-9" aria-hidden>
-              <path d="M7 24V14.5L16 8l9 6.5V24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinejoin="round" />
-              <path d="M12.5 24v-5h7v5" fill="none" stroke="var(--sun)" strokeWidth="2.6" strokeLinejoin="round" />
-            </svg>
-          </motion.div>
-          <h1 className="text-3xl font-extrabold">{titulo}</h1>
-          {subtitulo && <p className="mt-1 text-muted-foreground">{subtitulo}</p>}
+    <motion.div
+      initial={{ opacity: 0, y: 24, scale: 0.92 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      transition={{ ...mola, delay: 0.3 + atraso }}
+      className={className}
+    >
+      <div className="animate-flutuar rounded-2xl bg-white/95 p-3 text-neutral-900 shadow-2xl shadow-black/20 ring-1 ring-black/5" style={{ animationDelay: `${atraso * 2}s` }}>
+        {children}
+      </div>
+    </motion.div>
+  )
+}
+
+/** Lado esquerdo no computador: o que o Aprisco faz, com cartões animados */
+function PainelMarca() {
+  return (
+    <section className="relative hidden overflow-hidden bg-marca p-12 text-white lg:flex lg:flex-col lg:justify-between">
+      <div aria-hidden className="pontilhado absolute inset-0 opacity-50" />
+      <motion.div aria-hidden className="absolute -right-24 -top-24 size-96 rounded-full bg-sun/35 blur-3xl" animate={{ scale: [1, 1.15, 1] }} transition={{ duration: 9, repeat: Infinity }} />
+      <motion.div aria-hidden className="absolute -bottom-32 -left-20 size-[28rem] rounded-full bg-fuchsia-400/25 blur-3xl" animate={{ scale: [1.1, 1, 1.1] }} transition={{ duration: 12, repeat: Infinity }} />
+
+      <div className="relative flex items-center gap-3">
+        <LogoMarca className="size-11 ring-2 ring-white/30" />
+        <span className="font-display text-2xl font-extrabold tracking-tight">Aprisco</span>
+      </div>
+
+      <div className="relative">
+        <motion.h2 initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ ...mola, delay: 0.1 }} className="max-w-md text-4xl font-extrabold leading-[1.1] xl:text-5xl">
+          Cuidar das crianças da igreja, com carinho e segurança.
+        </motion.h2>
+        <motion.p initial={{ opacity: 0 }} animate={{ opacity: 0.85 }} transition={{ delay: 0.25 }} className="mt-4 max-w-md text-lg">
+          Check-in com código, salas, agenda, financeiro e os pais acompanhando tudo pelo celular.
+        </motion.p>
+
+        <div className="relative mt-10 h-56">
+          <CartaoFlutuante className="absolute left-0 top-2 w-64" atraso={0}>
+            <div className="flex items-center gap-3">
+              <span className="grid size-10 place-items-center rounded-xl bg-emerald-500 text-white"><Check className="size-5" /></span>
+              <div className="min-w-0">
+                <div className="text-sm font-semibold">Check-in feito</div>
+                <div className="text-xs text-neutral-500">Laura · Juniores · 19:02</div>
+              </div>
+            </div>
+          </CartaoFlutuante>
+          <CartaoFlutuante className="absolute left-60 top-20 w-44 xl:left-72" atraso={0.15}>
+            <div className="flex items-center gap-3">
+              <QRCodeSVG value="APRISCO" size={44} level="L" />
+              <div>
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-neutral-500">Retirada</div>
+                <div className="font-mono text-xl font-bold tracking-[0.15em]">K7RA</div>
+              </div>
+            </div>
+          </CartaoFlutuante>
+          <CartaoFlutuante className="absolute left-8 top-36 w-60" atraso={0.3}>
+            <div className="flex items-center gap-3">
+              <span className="grid size-10 place-items-center rounded-xl bg-amber-400 text-amber-950"><HandHeart className="size-5" /></span>
+              <div>
+                <div className="text-sm font-semibold">Decisão registrada</div>
+                <div className="text-xs text-neutral-500">Os pais recebem no app</div>
+              </div>
+            </div>
+          </CartaoFlutuante>
         </div>
-        <div className="rounded-3xl border bg-card p-6 shadow-xl shadow-primary/5">{children}</div>
-        {rodape && <div className="mt-6 text-center text-xs leading-relaxed text-muted-foreground">{rodape}</div>}
-      </motion.div>
+      </div>
+
+      <div className="relative grid grid-cols-3 gap-4 text-sm">
+        {[
+          { i: <ShieldCheck className="size-5" />, t: "Saída só com o código" },
+          { i: <QrCode className="size-5" />, t: "QR da família" },
+          { i: <CalendarDays className="size-5" />, t: "Agenda e eventos" },
+        ].map((x, n) => (
+          <motion.div key={x.t} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.5 + n * 0.08 }} className="flex items-center gap-2 rounded-2xl bg-white/10 p-3 ring-1 ring-white/15 backdrop-blur">
+            {x.i}<span className="leading-tight">{x.t}</span>
+          </motion.div>
+        ))}
+      </div>
+    </section>
+  )
+}
+
+/** Moldura das telas de acesso (login, senha, escolha de igreja) */
+function TelaAcesso({ titulo, subtitulo, children, rodape, comPainel = false }: { titulo: string; subtitulo?: string; children: ReactNode; rodape?: ReactNode; comPainel?: boolean }) {
+  return (
+    <div className={comPainel ? "relative grid min-h-dvh lg:grid-cols-[1.15fr_1fr]" : "relative grid min-h-dvh"}>
+      <FundoVivo intenso />
+      {comPainel && <PainelMarca />}
+      <div className="relative grid place-items-center overflow-clip px-4 py-10">
+        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={mola} className="relative w-full max-w-sm">
+          <div className={comPainel ? "mb-8 flex flex-col items-center text-center lg:items-start lg:text-left" : "mb-8 flex flex-col items-center text-center"}>
+            <motion.div initial={{ scale: 0.5, rotate: -12 }} animate={{ scale: 1, rotate: 0 }} transition={{ ...mola, delay: 0.1 }} className={comPainel ? "mb-4 lg:hidden" : "mb-4"}>
+              <LogoMarca className="size-16 rounded-3xl" />
+            </motion.div>
+            <h1 className="text-3xl font-extrabold md:text-4xl">{titulo}</h1>
+            {subtitulo && <p className="mt-1.5 text-muted-foreground">{subtitulo}</p>}
+          </div>
+          <div className="vidro rounded-3xl border p-6 shadow-xl">{children}</div>
+          {rodape && <div className="mt-6 text-center text-xs leading-relaxed text-muted-foreground">{rodape}</div>}
+        </motion.div>
+      </div>
     </div>
   )
 }
@@ -78,7 +163,17 @@ export default function Entrar() {
   }
 
   return (
-    <TelaAcesso titulo="Aprisco" subtitulo="Gestão do ministério infantil" rodape="Ainda não tem acesso? Peça à administração da sua igreja. Ela envia um convite para o seu WhatsApp.">
+    <TelaAcesso
+      comPainel
+      titulo="Bem-vindo de volta"
+      subtitulo="Entre para cuidar do ministério infantil."
+      rodape={
+        <div className="flex flex-col gap-4">
+          <BaixarApp className="text-left" />
+          <span>Ainda não tem acesso? Peça à administração da sua igreja. Ela envia um convite para o seu WhatsApp.</span>
+        </div>
+      }
+    >
       <AnimatePresence mode="wait">
         {aviso ? (
           <motion.div key="aviso" initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} className="flex flex-col items-center gap-3 py-2 text-center">
@@ -88,7 +183,7 @@ export default function Entrar() {
           </motion.div>
         ) : (
           <motion.form key={esqueci ? "esqueci" : "entrar"} initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -12 }} transition={{ duration: 0.2 }} onSubmit={enviar} className="grid gap-4">
-            <h2 className="text-lg font-bold">{esqueci ? "Criar nova senha" : "Entrar"}</h2>
+            <h2 className="flex items-center gap-2 text-lg font-bold"><Sparkles className="size-4 text-primary" /> {esqueci ? "Criar nova senha" : "Entrar"}</h2>
             <div className="grid gap-1.5">
               <Label htmlFor="email">E-mail</Label>
               <Input id="email" name="email" type="email" required autoComplete="email" className="h-11 rounded-xl" />
@@ -105,7 +200,7 @@ export default function Entrar() {
               <p className="text-sm text-muted-foreground">Digite seu e-mail e enviaremos um link para você criar uma nova senha.</p>
             )}
             <Erro texto={erro} />
-            <Button type="submit" size="lg" disabled={enviando} className="h-12 rounded-2xl text-base shadow-md shadow-primary/25">
+            <Button type="submit" size="lg" disabled={enviando} className="h-12 rounded-2xl text-base">
               {enviando && <Loader2 className="animate-spin" />}
               {esqueci ? "Enviar link" : "Entrar"}
             </Button>

@@ -1,7 +1,7 @@
 import { useMemo, type ReactNode } from "react"
 import { Link } from "react-router-dom"
 import { motion } from "motion/react"
-import { ArrowRight, Baby, Cake, CalendarDays, LogOut, QrCode, TriangleAlert, Users, Wallet } from "lucide-react"
+import { ArrowRight, Baby, Cake, CalendarDays, Heart, LogOut, QrCode, Star, TriangleAlert, Users, Wallet } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { useAdmin, useApp, useJanelas, useSalasAtivas } from "@/lib/store"
 import { addDias, brl, DIAS, hoje, idade, isoData, MESES, MESES_LONGOS, parseData, primeiroNome, saudacao } from "@/lib/format"
@@ -38,7 +38,13 @@ export default function Inicio() {
     <Cascata className="flex flex-col gap-6">
       {/* Boas-vindas */}
       <ItemCascata>
-        <section className="relative overflow-clip rounded-[28px] bg-hero px-6 py-7 text-hero-foreground shadow-xl shadow-hero/25 md:px-8 md:py-8">
+        <section className="relative overflow-clip rounded-[32px] bg-marca px-6 py-7 text-white shadow-xl shadow-primary/30 md:px-9 md:py-9">
+          <div aria-hidden className="pontilhado absolute inset-0 opacity-40" />
+          <div aria-hidden className="pointer-events-none absolute right-6 top-6 hidden gap-3 md:flex">
+            {[<Baby key="b" className="size-5" />, <Heart key="h" className="size-5" />, <Star key="s" className="size-5" />].map((icone, i) => (
+              <span key={i} className="animate-flutuar grid size-11 place-items-center rounded-2xl bg-white/12 ring-1 ring-white/20 backdrop-blur" style={{ animationDelay: `${i * 1.2}s` }}>{icone}</span>
+            ))}
+          </div>
           <motion.div aria-hidden className="pointer-events-none absolute -right-16 -top-20 size-72 rounded-full bg-sun/30 blur-3xl" animate={{ scale: [1, 1.12, 1], opacity: [0.7, 1, 0.7] }} transition={{ duration: 8, repeat: Infinity, ease: "easeInOut" }} />
           <motion.div aria-hidden className="pointer-events-none absolute -bottom-24 left-1/3 size-64 rounded-full bg-white/10 blur-3xl" animate={{ x: [0, 30, 0] }} transition={{ duration: 10, repeat: Infinity, ease: "easeInOut" }} />
           <div className="relative flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
@@ -60,7 +66,7 @@ export default function Inicio() {
                 </Button>
               </motion.div>
               <motion.div whileTap={{ scale: 0.96 }} transition={mola}>
-                <Button size="lg" variant="ghost" onClick={() => abrirSaida(true)} className="h-12 rounded-2xl bg-white/12 px-5 text-hero-foreground hover:bg-white/20 hover:text-hero-foreground">
+                <Button size="lg" variant="ghost" onClick={() => abrirSaida(true)} className="h-12 rounded-2xl bg-white/14 px-5 text-white ring-1 ring-white/20 backdrop-blur hover:bg-white/22 hover:text-white">
                   <LogOut /> Saída
                 </Button>
               </motion.div>
@@ -214,9 +220,10 @@ const TONS = {
 
 function Numero({ icone, rotulo, tom, para, children }: { icone: ReactNode; rotulo: string; tom: keyof typeof TONS; para?: string; children: ReactNode }) {
   const corpo = (
-    <motion.div whileHover={{ y: -3 }} transition={mola} className="flex h-full flex-col gap-3 rounded-3xl border bg-card p-4 shadow-sm md:p-5">
-      <div className={cn("grid size-10 place-items-center rounded-2xl [&_svg]:size-5", TONS[tom])}>{icone}</div>
-      <div>
+    <motion.div whileHover={{ y: -4, scale: 1.01 }} transition={mola} className="relative flex h-full flex-col gap-3 overflow-hidden rounded-3xl border bg-card p-4 shadow-sm transition-shadow hover:shadow-lg md:p-5">
+      <span aria-hidden className={cn("pointer-events-none absolute -right-8 -top-8 size-28 rounded-full opacity-70 blur-2xl", TONS[tom])} />
+      <div className={cn("relative grid size-11 place-items-center rounded-2xl [&_svg]:size-5", TONS[tom])}>{icone}</div>
+      <div className="relative">
         <div className="font-display text-3xl font-extrabold leading-none">{children}</div>
         <div className="mt-1.5 text-sm text-muted-foreground">{rotulo}</div>
       </div>
