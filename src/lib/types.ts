@@ -28,6 +28,13 @@ export type Perfil = {
   email: string | null
   desenvolvedor: boolean
   precisa_senha: boolean
+  telefone: string | null
+  /** e-mail de contato (para quem entra pelo WhatsApp) */
+  email_contato: string | null
+  /** caminho da foto (u/<id>.jpg) */
+  foto: string | null
+  /** já passou pelo primeiro acesso (dados + foto) */
+  cadastro_completo: boolean
 }
 
 export type Igreja = {
@@ -69,9 +76,12 @@ export type Membro = {
   nome: string
   papel: PapelIgreja
   criado_em: string
+  telefone: string | null
+  /** foto do perfil da pessoa (quando ela já entrou e cadastrou) */
+  foto?: string | null
 }
 
-export type ResultadoConvite = { status: "ativo" | "pendente" | "convidado"; link?: string }
+export type ResultadoConvite = { status: "ativo" | "pendente" | "convidado" | "nova_senha"; link?: string; login: "email" | "whatsapp" }
 
 export type Crianca = {
   id: string

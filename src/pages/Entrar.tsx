@@ -1,12 +1,15 @@
 import { useState, type FormEvent, type ReactNode } from "react"
 import { AnimatePresence, motion } from "motion/react"
-import { Building2, CalendarDays, Check, ChevronRight, HandHeart, KeyRound, Loader2, LogOut, MailCheck, Plus, QrCode, ShieldCheck, ShieldQuestion, Sparkles } from "lucide-react"
+import { Building2, CalendarDays, Check, ChevronRight, HandHeart, KeyRound, Loader2, LogOut, MailCheck, MessageCircle, Plus, QrCode, ShieldCheck, ShieldQuestion, Sparkles } from "lucide-react"
 import { QRCodeSVG } from "qrcode.react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { mensagemErro, supabase } from "@/lib/supabase"
+import { mensagemErro, supabase, tipoLinkInicial } from "@/lib/supabase"
+import { contatoDe, ehContaWhatsapp, emailDeLogin, mascararTelefone, telBr } from "@/lib/contato"
+import { cn } from "@/lib/utils"
+import { CapturaRosto } from "@/components/CapturaRosto"
 import { useApp } from "@/lib/store"
 import { mola } from "@/lib/motion"
 import { ROTULO_PAPEL } from "@/lib/types"
@@ -142,9 +145,15 @@ export default function Entrar() {
   async function enviar(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const f = new FormData(e.currentTarget)
-    const email = String(f.get("email") ?? "").trim()
+    const entrada = String(f.get("email") ?? "").trim()
+    const email = emailDeLogin(entrada)
     const senha = String(f.get("senha") ?? "")
     setErro("")
+    if (!email) return setErro("Digite o seu e-mail ou o WhatsApp com DDD.")
+    if (esqueci && ehContaWhatsapp(email)) {
+      setAviso("Quem entra pelo WhatsApp pede um link de nova senha para a administração da igreja. Ela gera o link e manda no seu WhatsApp.")
+      return
+    }
     setEnviando(true)
     try {
       if (!esqueci) {
@@ -153,7 +162,7 @@ export default function Entrar() {
       } else {
         const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin })
         if (error) throw error
-        setAviso(`Se ${email} tiver acesso, vai chegar um link para criar uma nova senha.`)
+        setAviso(`Se ${entrada} tiver acesso, vai chegar um link para criar uma nova senha.`)
       }
     } catch (err) {
       setErro(mensagemErro(err))
@@ -185,8 +194,8 @@ export default function Entrar() {
           <motion.form key={esqueci ? "esqueci" : "entrar"} initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -12 }} transition={{ duration: 0.2 }} onSubmit={enviar} className="grid gap-4">
             <h2 className="flex items-center gap-2 text-lg font-bold"><Sparkles className="size-4 text-primary" /> {esqueci ? "Criar nova senha" : "Entrar"}</h2>
             <div className="grid gap-1.5">
-              <Label htmlFor="email">E-mail</Label>
-              <Input id="email" name="email" type="email" required autoComplete="email" className="h-11 rounded-xl" />
+              <Label htmlFor="email">E-mail ou WhatsApp</Label>
+              <Input id="email" name="email" type="text" required autoComplete="username" autoCapitalize="none" spellCheck={false} placeholder="voce@email.com ou (11) 98888-7777" className="h-11 rounded-xl" />
             </div>
             {!esqueci ? (
               <div className="grid gap-1.5">
@@ -197,7 +206,7 @@ export default function Entrar() {
                 <Input id="senha" name="senha" type="password" required autoComplete="current-password" className="h-11 rounded-xl" />
               </div>
             ) : (
-              <p className="text-sm text-muted-foreground">Digite seu e-mail e enviaremos um link para você criar uma nova senha.</p>
+              <p className="text-sm text-muted-foreground">Digite seu e-mail e enviaremos um link para você criar uma nova senha. Se você entra pelo WhatsApp, peça o link à administração da igreja.</p>
             )}
             <Erro texto={erro} />
             <Button type="submit" size="lg" disabled={enviando} className="h-12 rounded-2xl text-base">
@@ -212,53 +221,202 @@ export default function Entrar() {
   )
 }
 
-/* ---------------- Definir senha (convite ou recuperação) ---------------- */
+/* ---------------- Primeiro acesso: dados, foto e senha ---------------- */
+type Passo = "dados" | "foto" | "senha"
+
 export function DefinirSenha() {
-  const { perfil, sessao, salvarSenha, sair } = useApp()
-  const [enviando, setEnviando] = useState(false)
-  const [erro, setErro] = useState("")
+  const { perfil, sessao, sair, fotos } = useApp()
+  const precisaCadastro = perfil?.cadastro_completo === false
+  const passos: Passo[] = precisaCadastro ? ["dados", "foto", "senha"] : ["senha"]
+  const [passo, setPasso] = useState<Passo>(passos[0])
+  const [direcao, setDirecao] = useState(1)
+  const n = passos.indexOf(passo)
   const nome = perfil?.nome?.split(" ")[0]
+  const login = contatoDe(sessao?.user.email)
+
+  const [dados, setDados] = useState(() => ({
+    nome: perfil?.nome ?? "",
+    telefone: perfil?.telefone ? mascararTelefone(perfil.telefone) : "",
+    email: perfil?.email_contato ?? "",
+  }))
+  const [foto, setFoto] = useState<Blob | null>(null)
+
+  const ir = (p: Passo) => { setDirecao(passos.indexOf(p) > n ? 1 : -1); setPasso(p) }
+  const titulos: Record<Passo, [string, string]> = {
+    dados: [nome ? `Olá, ${nome}!` : "Bem-vindo!", "Confira os seus dados"],
+    foto: ["Sua foto", "Ajuda a equipe a reconhecer você"],
+    senha: [nome ? `Quase lá, ${nome}` : "Crie sua senha", precisaCadastro ? "Agora crie a sua senha" : "Crie sua senha para entrar no Aprisco"],
+  }
 
   return (
-    <TelaAcesso titulo={nome ? `Olá, ${nome}!` : "Bem-vindo!"} subtitulo="Crie sua senha para entrar no Aprisco">
-      <form
-        className="grid gap-4"
-        onSubmit={async (e) => {
-          e.preventDefault()
-          const f = new FormData(e.currentTarget)
-          const senha = String(f.get("senha"))
-          if (senha !== String(f.get("confirmar"))) return setErro("As duas senhas não são iguais.")
-          setErro("")
-          setEnviando(true)
-          try {
-            await salvarSenha(senha)
-            toast.success("Senha criada. Bem-vindo!")
-          } catch (err) {
-            setErro(mensagemErro(err))
-          } finally {
-            setEnviando(false)
-          }
-        }}
-      >
-        <div className="flex items-center gap-3 rounded-2xl bg-warm p-3 text-sm">
-          <KeyRound className="size-5 shrink-0 text-primary" />
-          <span className="min-w-0 truncate">{sessao?.user.email}</span>
+    <TelaAcesso titulo={titulos[passo][0]} subtitulo={titulos[passo][1]}>
+      {passos.length > 1 && (
+        <div className="mb-5 flex items-center justify-center gap-2" aria-label={`Passo ${n + 1} de ${passos.length}`}>
+          {passos.map((p, i) => (
+            <motion.span key={p} animate={{ width: i === n ? 28 : 8, opacity: i <= n ? 1 : 0.35 }} transition={mola} className={cn("h-2 rounded-full", i <= n ? "bg-marca" : "bg-muted-foreground")} />
+          ))}
         </div>
-        <div className="grid gap-1.5">
-          <Label htmlFor="senha">Nova senha</Label>
-          <Input id="senha" name="senha" type="password" required minLength={6} autoComplete="new-password" className="h-11 rounded-xl" />
-        </div>
-        <div className="grid gap-1.5">
-          <Label htmlFor="confirmar">Repita a senha</Label>
-          <Input id="confirmar" name="confirmar" type="password" required minLength={6} autoComplete="new-password" className="h-11 rounded-xl" />
-        </div>
-        <Erro texto={erro} />
-        <Button type="submit" size="lg" disabled={enviando} className="h-12 rounded-2xl text-base">
-          {enviando && <Loader2 className="animate-spin" />} Salvar senha e entrar
-        </Button>
-        <button type="button" onClick={() => void sair()} className="text-sm font-medium text-muted-foreground hover:text-foreground">Não sou eu</button>
-      </form>
+      )}
+      <AnimatePresence mode="wait" initial={false} custom={direcao}>
+        <motion.div
+          key={passo}
+          custom={direcao}
+          initial={{ opacity: 0, x: 24 * direcao }}
+          animate={{ opacity: 1, x: 0 }}
+          exit={{ opacity: 0, x: -24 * direcao }}
+          transition={{ duration: 0.22 }}
+        >
+          {passo === "dados" && <PassoDados login={login} whatsappNoLogin={ehContaWhatsapp(sessao?.user.email)} dados={dados} setDados={setDados} avancar={() => ir("foto")} sair={sair} />}
+          {passo === "foto" && (
+            <PassoFoto
+              fotoAtual={perfil?.foto ? fotos[perfil.foto] : null}
+              foto={foto}
+              setFoto={setFoto}
+              voltar={() => ir("dados")}
+              dados={dados}
+              avancar={() => ir("senha")}
+            />
+          )}
+          {passo === "senha" && <PassoSenha login={login} voltar={precisaCadastro ? () => ir("foto") : undefined} sair={sair} />}
+        </motion.div>
+      </AnimatePresence>
     </TelaAcesso>
+  )
+}
+
+type Dados = { nome: string; telefone: string; email: string }
+
+function PassoDados({ login, whatsappNoLogin, dados, setDados, avancar, sair }: { login: string; whatsappNoLogin: boolean; dados: Dados; setDados: (d: Dados) => void; avancar: () => void; sair: () => Promise<void> }) {
+  const [erro, setErro] = useState("")
+  return (
+    <form
+      className="grid gap-4"
+      onSubmit={(e) => {
+        e.preventDefault()
+        if (dados.nome.trim().length < 2) return setErro("Escreva o seu nome.")
+        if (!whatsappNoLogin && !telBr(dados.telefone)) return setErro("Coloque o seu WhatsApp com DDD.")
+        if (dados.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(dados.email.trim())) return setErro("Esse e-mail não parece certo.")
+        setErro("")
+        avancar()
+      }}
+    >
+      <div className="grid gap-1.5">
+        <Label htmlFor="pa-nome">Seu nome</Label>
+        <Input id="pa-nome" value={dados.nome} onChange={(e) => setDados({ ...dados, nome: e.target.value })} autoComplete="name" required className="h-11 rounded-xl" />
+      </div>
+      <div className="grid gap-1.5">
+        <Label htmlFor="pa-tel">WhatsApp</Label>
+        {whatsappNoLogin ? (
+          <div className="flex h-11 items-center gap-2 rounded-xl bg-muted/70 px-3 text-sm">
+            <MessageCircle className="size-4 text-[#1fa855]" /> <span className="font-medium">{login}</span>
+            <span className="ml-auto inline-flex items-center gap-1 text-xs text-success"><Check className="size-3.5" /> é o seu login</span>
+          </div>
+        ) : (
+          <Input id="pa-tel" inputMode="tel" autoComplete="tel" value={dados.telefone} onChange={(e) => setDados({ ...dados, telefone: mascararTelefone(e.target.value) })} placeholder="(11) 90000-0000" className="h-11 rounded-xl" />
+        )}
+      </div>
+      <div className="grid gap-1.5">
+        <Label htmlFor="pa-email">E-mail {whatsappNoLogin && <span className="font-normal text-muted-foreground">(opcional)</span>}</Label>
+        {whatsappNoLogin ? (
+          <Input id="pa-email" type="email" autoComplete="email" value={dados.email} onChange={(e) => setDados({ ...dados, email: e.target.value })} placeholder="nome@exemplo.com" className="h-11 rounded-xl" />
+        ) : (
+          <div className="flex h-11 items-center gap-2 rounded-xl bg-muted/70 px-3 text-sm">
+            <KeyRound className="size-4 text-primary" /> <span className="min-w-0 truncate font-medium">{login}</span>
+          </div>
+        )}
+      </div>
+      <Erro texto={erro} />
+      <Button type="submit" size="lg" className="h-12 rounded-2xl text-base">Continuar <ChevronRight /></Button>
+      <button type="button" onClick={() => void sair()} className="text-sm font-medium text-muted-foreground hover:text-foreground">Não sou eu</button>
+    </form>
+  )
+}
+
+function PassoFoto({ fotoAtual, foto, setFoto, voltar, dados, avancar }: { fotoAtual: string | null | undefined; foto: Blob | null; setFoto: (b: Blob | null) => void; voltar: () => void; dados: Dados; avancar: () => void }) {
+  const { salvarMeuPerfil, perfil } = useApp()
+  const [enviando, setEnviando] = useState(false)
+  const salvar = async (comFoto: boolean) => {
+    setEnviando(true)
+    try {
+      await salvarMeuPerfil({ nome: dados.nome.trim(), telefone: dados.telefone, email: dados.email.trim(), foto: comFoto ? foto : null })
+      // quem já tinha senha (link de acesso) termina aqui
+      if (perfil && !perfil.precisa_senha && tipoLinkInicial !== "recovery") {
+        useApp.setState({ definirSenha: false })
+        toast.success("Tudo pronto. Bem-vindo!")
+      } else avancar()
+    } catch (err) {
+      toast.error(mensagemErro(err))
+    } finally {
+      setEnviando(false)
+    }
+  }
+  const temFoto = !!foto || !!fotoAtual
+  return (
+    <div className="grid gap-4">
+      <p className="text-center text-sm text-muted-foreground">Uma foto do seu rosto, de frente e com boa luz. Só a equipe da igreja vê.</p>
+      <CapturaRosto fotoAtual={fotoAtual} aoEscolher={setFoto} />
+      <Button size="lg" className="h-12 rounded-2xl text-base" disabled={!temFoto || enviando} onClick={() => void salvar(!!foto)}>
+        {enviando && <Loader2 className="animate-spin" />} Continuar <ChevronRight />
+      </Button>
+      <div className="flex items-center justify-between">
+        <button type="button" onClick={voltar} className="text-sm font-medium text-muted-foreground hover:text-foreground">Voltar</button>
+        {!temFoto && <button type="button" disabled={enviando} onClick={() => void salvar(false)} className="text-sm font-medium text-muted-foreground hover:text-foreground">Pular por agora</button>}
+      </div>
+    </div>
+  )
+}
+
+function PassoSenha({ login, voltar, sair }: { login: string; voltar?: () => void; sair: () => Promise<void> }) {
+  const salvarSenha = useApp((s) => s.salvarSenha)
+  const [enviando, setEnviando] = useState(false)
+  const [erro, setErro] = useState("")
+  return (
+    <form
+      className="grid gap-4"
+      onSubmit={async (e) => {
+        e.preventDefault()
+        const f = new FormData(e.currentTarget)
+        const senha = String(f.get("senha"))
+        if (senha !== String(f.get("confirmar"))) return setErro("As duas senhas não são iguais.")
+        setErro("")
+        setEnviando(true)
+        try {
+          await salvarSenha(senha)
+          toast.success("Senha criada. Bem-vindo!")
+        } catch (err) {
+          setErro(mensagemErro(err))
+        } finally {
+          setEnviando(false)
+        }
+      }}
+    >
+      <div className="flex items-center gap-3 rounded-2xl bg-warm p-3 text-sm">
+        <KeyRound className="size-5 shrink-0 text-primary" />
+        <span className="min-w-0">
+          <span className="block text-xs text-muted-foreground">Para entrar, você vai usar</span>
+          <span className="block truncate font-medium">{login}</span>
+        </span>
+      </div>
+      {/* ajuda o gerenciador de senhas a guardar o login certo */}
+      <input type="text" name="usuario" autoComplete="username" value={login} readOnly hidden />
+      <div className="grid gap-1.5">
+        <Label htmlFor="senha">Nova senha</Label>
+        <Input id="senha" name="senha" type="password" required minLength={6} autoComplete="new-password" className="h-11 rounded-xl" />
+      </div>
+      <div className="grid gap-1.5">
+        <Label htmlFor="confirmar">Repita a senha</Label>
+        <Input id="confirmar" name="confirmar" type="password" required minLength={6} autoComplete="new-password" className="h-11 rounded-xl" />
+      </div>
+      <Erro texto={erro} />
+      <Button type="submit" size="lg" disabled={enviando} className="h-12 rounded-2xl text-base">
+        {enviando && <Loader2 className="animate-spin" />} Salvar senha e entrar
+      </Button>
+      {voltar ? (
+        <button type="button" onClick={voltar} className="text-sm font-medium text-muted-foreground hover:text-foreground">Voltar</button>
+      ) : (
+        <button type="button" onClick={() => void sair()} className="text-sm font-medium text-muted-foreground hover:text-foreground">Não sou eu</button>
+      )}
+    </form>
   )
 }
 
@@ -266,10 +424,10 @@ export function DefinirSenha() {
 export function SemAcesso() {
   const { sessao, sair } = useApp()
   return (
-    <TelaAcesso titulo="Quase lá" subtitulo={sessao?.user.email ?? ""}>
+    <TelaAcesso titulo="Quase lá" subtitulo={contatoDe(sessao?.user.email)}>
       <div className="flex flex-col items-center gap-3 text-center">
         <div className="grid size-14 place-items-center rounded-2xl bg-warm text-muted-foreground"><ShieldQuestion className="size-7" /></div>
-        <p className="text-sm">Sua conta ainda não está ligada a nenhuma igreja. Peça à administração da sua igreja para liberar o seu acesso com este e-mail.</p>
+        <p className="text-sm">Sua conta ainda não está ligada a nenhuma igreja. Peça à administração da sua igreja para liberar o seu acesso com este e-mail ou WhatsApp.</p>
         <Button variant="outline" className="rounded-xl" onClick={() => void sair()}><LogOut /> Sair</Button>
       </div>
     </TelaAcesso>

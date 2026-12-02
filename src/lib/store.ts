@@ -156,7 +156,9 @@ type Estado = {
   historicoCrianca: (criancaId: string) => Promise<{ checkins: Checkin[]; ocorrencias: Ocorrencia[] }>
   checkinsDaCelebracao: (celebracaoId: string) => Promise<Checkin[]>
 
-  convidar: (dados: { email: string; nome: string; papel: PapelIgreja }) => Promise<ResultadoConvite>
+  convidar: (dados: { email?: string; telefone?: string; nome: string; papel: PapelIgreja; novaSenha?: boolean }) => Promise<ResultadoConvite>
+  /** primeiro acesso / meu perfil */
+  salvarMeuPerfil: (dados: { nome: string; telefone: string; email: string; foto?: Blob | null }) => Promise<void>
   mudarPapel: (membroId: string, papel: PapelIgreja) => Promise<void>
   removerAcesso: (membroId: string) => Promise<void>
   criarIgreja: (nome: string, cidade: string) => Promise<Igreja>
@@ -246,7 +248,16 @@ export const useApp = create<Estado>()((set, get) => {
     if (!id) return
     const { data, error } = await supabase.from("membros").select("*").eq("igreja_id", id).order("nome")
     if (error) falhou(error)
-    set({ membros: data as Membro[] })
+    const membros = data as Membro[]
+    // fotos de quem já entrou (o administrador enxerga o perfil de quem é da igreja)
+    const ids = membros.map((m) => m.usuario_id).filter((x): x is string => !!x)
+    if (ids.length) {
+      const { data: perfis } = await supabase.from("perfis").select("id, foto").in("id", ids)
+      const foto = new Map((perfis ?? []).map((p: { id: string; foto: string | null }) => [p.id, p.foto]))
+      membros.forEach((m) => { m.foto = m.usuario_id ? foto.get(m.usuario_id) ?? null : null })
+      void assinarFotos(membros.map((m) => m.foto))
+    }
+    set({ membros })
   }
 
   function assinarTempoReal() {
@@ -282,7 +293,7 @@ export const useApp = create<Estado>()((set, get) => {
     // O perfil é criado por um gatilho no banco; tenta algumas vezes logo após o cadastro
     let perfil: Perfil | null = null
     for (let i = 0; i < 4 && !perfil; i++) {
-      const { data } = await supabase.from("perfis").select("id, nome, email, desenvolvedor, precisa_senha").eq("id", sessao.user.id).maybeSingle()
+      const { data } = await supabase.from("perfis").select("id, nome, email, desenvolvedor, precisa_senha, telefone, email_contato, foto, cadastro_completo").eq("id", sessao.user.id).maybeSingle()
       perfil = data as Perfil | null
       if (!perfil) await new Promise((r) => setTimeout(r, 500))
     }
@@ -297,7 +308,7 @@ export const useApp = create<Estado>()((set, get) => {
       perfil,
       vinculos: (vinculos ?? []) as Estado["vinculos"],
       igrejas: lista,
-      definirSenha: get().definirSenha || !!perfil?.precisa_senha || tipoLinkInicial === "recovery",
+      definirSenha: get().definirSenha || !!perfil?.precisa_senha || perfil?.cadastro_completo === false || tipoLinkInicial === "recovery",
     })
     set({ igrejaId, papel: papelNa(igrejaId), pronto: true })
     if (igrejaId) {
@@ -668,9 +679,25 @@ export const useApp = create<Estado>()((set, get) => {
       set((s) => ({ lancamentos: [paraLancamento(data as LinhaLancamento), ...s.lancamentos] }))
     },
 
-    convidar: async ({ email, nome, papel }) => {
+    salvarMeuPerfil: async ({ nome, telefone, email, foto }) => {
+      const id = get().sessao?.user.id
+      if (!id) throw new Error("Faça login novamente.")
+      const caminho = `u/${id}.jpg`
+      if (foto) {
+        const { error } = await supabase.storage.from("fotos").upload(caminho, foto, { upsert: true, contentType: "image/jpeg" })
+        if (error) falhou(error)
+        set((s) => { const f = { ...s.fotos }; delete f[caminho]; return { fotos: f } })
+      }
+      const { data, error } = await supabase.rpc("salvar_meu_perfil", { p_nome: nome, p_telefone: telefone, p_email: email, p_com_foto: !!foto })
+      if (error) falhou(error)
+      const p = data as Perfil
+      set((s) => ({ perfil: s.perfil ? { ...s.perfil, ...p } : p }))
+      await assinarFotos([p.foto])
+    },
+
+    convidar: async ({ email, telefone, nome, papel, novaSenha }) => {
       const { data, error } = await supabase.functions.invoke("convidar", {
-        body: { igreja_id: igreja(), email, nome, papel, redirect_to: window.location.origin },
+        body: { igreja_id: igreja(), email: email || undefined, telefone: telefone || undefined, nome, papel, nova_senha: novaSenha, redirect_to: window.location.origin },
       })
       if (error) {
         // a função devolve { erro } com a mensagem em português

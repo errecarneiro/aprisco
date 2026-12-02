@@ -1,16 +1,16 @@
 import { useMemo, useState } from "react"
 import { AnimatePresence, motion } from "motion/react"
-import { Clock, KeyRound, Link2, ShieldCheck, Trash2, UserPlus } from "lucide-react"
+import { Clock, KeyRound, Link2, MessageCircle, RotateCcwKey, ShieldCheck, Trash2, UserPlus } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useApp, useIgrejaAtual } from "@/lib/store"
 import { mensagemErro } from "@/lib/supabase"
-import { iniciais } from "@/lib/format"
 import { mola } from "@/lib/motion"
 import { cn } from "@/lib/utils"
 import { ROTULO_PAPEL, type Membro, type PapelIgreja } from "@/lib/types"
-import { CabecalhoPagina } from "@/components/comum"
+import { CabecalhoPagina, Foto } from "@/components/comum"
+import { contatoDe, ehContaWhatsapp, telDoEmail } from "@/lib/contato"
 import { DESCRICAO_PAPEL, JanelaConvite } from "@/components/Convite"
 
 const ORDEM: PapelIgreja[] = ["admin", "equipe", "responsavel"]
@@ -23,19 +23,19 @@ const COR: Record<PapelIgreja, string> = {
 export default function Acessos() {
   const { membros, sessao, mudarPapel, removerAcesso } = useApp()
   const igreja = useIgrejaAtual()
-  const [convite, setConvite] = useState<{ aberta: boolean; inicial?: { nome?: string; email?: string; papel?: PapelIgreja } }>({ aberta: false })
+  const [convite, setConvite] = useState<{ aberta: boolean; inicial?: { nome?: string; email?: string; telefone?: string; papel?: PapelIgreja; novaSenha?: boolean } }>({ aberta: false })
   const [filtro, setFiltro] = useState<PapelIgreja | "todos">("todos")
   const [confirmarRemocao, setConfirmarRemocao] = useState<string | null>(null)
 
   const lista = useMemo(
-    () => membros.filter((m) => filtro === "todos" || m.papel === filtro).sort((a, b) => ORDEM.indexOf(a.papel) - ORDEM.indexOf(b.papel) || (a.nome || a.email).localeCompare(b.nome || b.email)),
+    () => membros.filter((m) => filtro === "todos" || m.papel === filtro).sort((a, b) => ORDEM.indexOf(a.papel) - ORDEM.indexOf(b.papel) || (a.nome || contatoDe(a.email)).localeCompare(b.nome || contatoDe(b.email))),
     [membros, filtro],
   )
 
   const alterar = async (m: Membro, papel: PapelIgreja) => {
     try {
       await mudarPapel(m.id, papel)
-      toast.success(`${m.nome || m.email} agora é ${ROTULO_PAPEL[papel]}`)
+      toast.success(`${m.nome || contatoDe(m.email)} agora é ${ROTULO_PAPEL[papel]}`)
     } catch (e) {
       toast.error(mensagemErro(e))
     }
@@ -76,11 +76,11 @@ export default function Acessos() {
                   exit={{ opacity: 0, x: 30 }}
                   className="flex flex-wrap items-center gap-3 rounded-2xl px-2 py-3 hover:bg-muted/50"
                 >
-                  <div className="grid size-11 shrink-0 place-items-center rounded-2xl bg-warm font-display text-sm font-bold">{iniciais(m.nome || m.email)}</div>
+                  <Foto caminho={m.foto} nome={m.nome || contatoDe(m.email)} className="size-11 shrink-0 rounded-2xl" />
                   <div className="min-w-0 flex-1">
-                    <div className="truncate font-semibold">{m.nome || m.email} {voce && <span className="text-xs font-normal text-muted-foreground">(você)</span>}</div>
+                    <div className="truncate font-semibold">{m.nome || contatoDe(m.email)} {voce && <span className="text-xs font-normal text-muted-foreground">(você)</span>}</div>
                     <div className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
-                      <span className="truncate">{m.email}</span>
+                      <span className="inline-flex min-w-0 items-center gap-1 truncate">{ehContaWhatsapp(m.email) && <MessageCircle className="size-3.5 shrink-0 text-[#1fa855]" aria-label="Entra pelo WhatsApp" />}{contatoDe(m.email, m.telefone)}</span>
                       {ativo ? (
                         <span className="inline-flex items-center gap-1 text-xs font-semibold text-success"><ShieldCheck className="size-3.5" /> Ativo</span>
                       ) : (
@@ -90,8 +90,13 @@ export default function Acessos() {
                   </div>
                   <div className="flex items-center gap-2">
                     {!ativo && (
-                      <Button size="sm" variant="outline" className="rounded-xl" onClick={() => setConvite({ aberta: true, inicial: { nome: m.nome, email: m.email, papel: m.papel } })}>
+                      <Button size="sm" variant="outline" className="rounded-xl" onClick={() => setConvite({ aberta: true, inicial: { nome: m.nome, email: m.email, telefone: telDoEmail(m.email) ?? m.telefone ?? undefined, papel: m.papel } })}>
                         <Link2 /> Novo link
+                      </Button>
+                    )}
+                    {ativo && !voce && ehContaWhatsapp(m.email) && (
+                      <Button size="sm" variant="ghost" className="rounded-xl text-muted-foreground" title="A pessoa esqueceu a senha" onClick={() => setConvite({ aberta: true, inicial: { nome: m.nome, telefone: telDoEmail(m.email) ?? undefined, papel: m.papel, novaSenha: true } })}>
+                        <RotateCcwKey /> Nova senha
                       </Button>
                     )}
                     {voce ? (

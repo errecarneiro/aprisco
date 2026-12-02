@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { NavLink, useLocation, useNavigate, useOutlet } from "react-router-dom"
 import { AnimatePresence, motion } from "motion/react"
-import { ArrowLeftRight, Building2, CalendarDays, CodeXml, House, KeyRound, LogOut, Monitor, Moon, QrCode, Settings, Smartphone, Sun, Users, Wallet, type LucideIcon } from "lucide-react"
+import { ArrowLeftRight, Building2, CalendarDays, CircleUserRound, CodeXml, House, KeyRound, LogOut, Monitor, Moon, QrCode, Settings, Smartphone, Sun, Users, Wallet, type LucideIcon } from "lucide-react"
 import { useTema, type Tema } from "@/lib/tema"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { cn } from "@/lib/utils"
@@ -12,6 +12,8 @@ import { ROTULO_PAPEL, type Papel } from "@/lib/types"
 import { Janelas } from "@/components/janelas/Janelas"
 import { FundoVivo, LogoMarca } from "@/components/Marca"
 import { BaixarApp } from "@/components/BaixarApp"
+import { JanelaMeuPerfil } from "@/components/MeuPerfil"
+import { contatoDe } from "@/lib/contato"
 
 type ItemNav = { to: string; rotulo: string; curto?: string; icone: LucideIcon; papeis: Papel[]; grupo?: "gestao" | "dev" }
 
@@ -48,18 +50,25 @@ function Logo() {
 }
 
 function MenuUsuario({ alinhar = "end", completo }: { alinhar?: "start" | "end"; completo?: boolean }) {
-  const { perfil, sessao, sair, papel, igrejas, escolherIgreja } = useApp()
+  const { perfil, sessao, sair, papel, igrejas, escolherIgreja, fotos } = useApp()
   const igreja = useIgrejaAtual()
-  const nome = perfil?.nome || sessao?.user.email || ""
+  const [editarPerfil, setEditarPerfil] = useState(false)
+  const login = contatoDe(sessao?.user.email)
+  const nome = perfil?.nome || login
+  const urlFoto = perfil?.foto ? fotos[perfil.foto] : undefined
   const podeTrocar = igrejas.length > 1 || !!perfil?.desenvolvedor
   const irPara = useNavigate()
   const noMenu = papel ? NAV.filter((n) => n.papeis.includes(papel) && NO_MENU.includes(n.to)) : []
   const paginas = noMenu.filter((n) => n.grupo !== "dev")
   const paginasDev = noMenu.filter((n) => n.grupo === "dev")
   return (
+    <>
     <DropdownMenu>
       <DropdownMenuTrigger className={cn("flex items-center gap-3 rounded-2xl text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring", completo && "w-full p-2 hover:bg-muted/70")}>
-        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-marca-quente font-display text-sm font-bold text-white shadow-md shadow-sun/30">{iniciais(nome)}</span>
+        <span className="relative grid size-10 shrink-0 place-items-center overflow-hidden rounded-xl bg-marca-quente font-display text-sm font-bold text-white shadow-md shadow-sun/30">
+          {iniciais(nome)}
+          {urlFoto && <img src={urlFoto} alt="" className="absolute inset-0 size-full object-cover" />}
+        </span>
         {completo && (
           <span className="min-w-0 flex-1">
             <span className="block truncate text-sm font-semibold">{nome}</span>
@@ -70,8 +79,11 @@ function MenuUsuario({ alinhar = "end", completo }: { alinhar?: "start" | "end";
       <DropdownMenuContent align={alinhar} className="w-60 rounded-2xl p-1.5">
         <DropdownMenuLabel>
           <div className="truncate">{nome}</div>
-          <div className="truncate text-xs font-normal text-muted-foreground">{sessao?.user.email}</div>
+          <div className="truncate text-xs font-normal text-muted-foreground">{login}</div>
         </DropdownMenuLabel>
+        <DropdownMenuItem className="rounded-lg" onClick={() => setEditarPerfil(true)}>
+          <CircleUserRound /> Meu perfil e foto
+        </DropdownMenuItem>
         <DropdownMenuSeparator />
         <div className="mx-1 my-1 rounded-xl bg-muted/70 px-2.5 py-2 text-xs">
           <div className="text-muted-foreground">Igreja atual</div>
@@ -111,6 +123,8 @@ function MenuUsuario({ alinhar = "end", completo }: { alinhar?: "start" | "end";
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
+    <JanelaMeuPerfil aberta={editarPerfil} setAberta={setEditarPerfil} />
+    </>
   )
 }
 
