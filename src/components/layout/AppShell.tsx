@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { NavLink, useLocation, useNavigate, useOutlet } from "react-router-dom"
 import { AnimatePresence, motion } from "motion/react"
-import { ArrowLeftRight, Building2, CalendarDays, House, KeyRound, LogOut, Monitor, Moon, QrCode, Settings, Smartphone, Sun, Users, Wallet, type LucideIcon } from "lucide-react"
+import { ArrowLeftRight, Building2, CalendarDays, CodeXml, House, KeyRound, LogOut, Monitor, Moon, QrCode, Settings, Smartphone, Sun, Users, Wallet, type LucideIcon } from "lucide-react"
 import { useTema, type Tema } from "@/lib/tema"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { cn } from "@/lib/utils"
@@ -13,7 +13,7 @@ import { Janelas } from "@/components/janelas/Janelas"
 import { FundoVivo, LogoMarca } from "@/components/Marca"
 import { BaixarApp } from "@/components/BaixarApp"
 
-type ItemNav = { to: string; rotulo: string; curto?: string; icone: LucideIcon; papeis: Papel[]; gestao?: boolean }
+type ItemNav = { to: string; rotulo: string; curto?: string; icone: LucideIcon; papeis: Papel[]; grupo?: "gestao" | "dev" }
 
 const TODOS: Papel[] = ["desenvolvedor", "admin", "equipe", "responsavel"]
 const EQUIPE: Papel[] = ["desenvolvedor", "admin", "equipe"]
@@ -26,10 +26,10 @@ const NAV: ItemNav[] = [
   { to: "/pais", rotulo: "Meus filhos", icone: Smartphone, papeis: ["responsavel"] },
   { to: "/agenda", rotulo: "Agenda", icone: CalendarDays, papeis: TODOS },
   { to: "/pais", rotulo: "Área dos pais", icone: Smartphone, papeis: EQUIPE },
-  { to: "/financeiro", rotulo: "Financeiro", curto: "Caixa", icone: Wallet, papeis: ADMIN, gestao: true },
-  { to: "/acessos", rotulo: "Acessos", icone: KeyRound, papeis: ADMIN, gestao: true },
-  { to: "/configuracoes", rotulo: "Configurações", icone: Settings, papeis: ADMIN, gestao: true },
-  { to: "/igrejas", rotulo: "Igrejas", icone: Building2, papeis: ["desenvolvedor"], gestao: true },
+  { to: "/financeiro", rotulo: "Financeiro", curto: "Caixa", icone: Wallet, papeis: ADMIN, grupo: "gestao" },
+  { to: "/acessos", rotulo: "Acessos", icone: KeyRound, papeis: ADMIN, grupo: "gestao" },
+  { to: "/configuracoes", rotulo: "Configurações", icone: Settings, papeis: ADMIN, grupo: "gestao" },
+  { to: "/igrejas", rotulo: "Igrejas", icone: Building2, papeis: ["desenvolvedor"], grupo: "dev" },
 ]
 /** páginas que no celular ficam no menu do perfil */
 const NO_MENU = ["/acessos", "/configuracoes", "/igrejas"]
@@ -53,7 +53,9 @@ function MenuUsuario({ alinhar = "end", completo }: { alinhar?: "start" | "end";
   const nome = perfil?.nome || sessao?.user.email || ""
   const podeTrocar = igrejas.length > 1 || !!perfil?.desenvolvedor
   const irPara = useNavigate()
-  const paginas = papel ? NAV.filter((n) => n.papeis.includes(papel) && NO_MENU.includes(n.to)) : []
+  const noMenu = papel ? NAV.filter((n) => n.papeis.includes(papel) && NO_MENU.includes(n.to)) : []
+  const paginas = noMenu.filter((n) => n.grupo !== "dev")
+  const paginasDev = noMenu.filter((n) => n.grupo === "dev")
   return (
     <DropdownMenu>
       <DropdownMenuTrigger className={cn("flex items-center gap-3 rounded-2xl text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring", completo && "w-full p-2 hover:bg-muted/70")}>
@@ -82,10 +84,24 @@ function MenuUsuario({ alinhar = "end", completo }: { alinhar?: "start" | "end";
             <n.icone /> {n.rotulo}
           </DropdownMenuItem>
         ))}
-        {podeTrocar && (
+        {podeTrocar && !perfil?.desenvolvedor && (
           <DropdownMenuItem className="rounded-lg" onClick={() => void escolherIgreja(null)}>
             <ArrowLeftRight /> Trocar de igreja
           </DropdownMenuItem>
+        )}
+        {perfil?.desenvolvedor && (
+          <>
+            <DropdownMenuSeparator />
+            <div className="flex items-center gap-1.5 px-2.5 pb-1 pt-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-amber-700 dark:text-amber-300"><CodeXml className="size-3.5" /> Desenvolvedor</div>
+            {paginasDev.map((n) => (
+              <DropdownMenuItem key={n.to} className="rounded-lg" onClick={() => irPara(n.to)}>
+                <n.icone /> {n.rotulo}
+              </DropdownMenuItem>
+            ))}
+            <DropdownMenuItem className="rounded-lg" onClick={() => void escolherIgreja(null)}>
+              <ArrowLeftRight /> Trocar de igreja
+            </DropdownMenuItem>
+          </>
         )}
         <DropdownMenuSeparator />
         <EscolherTema />
@@ -174,6 +190,29 @@ function Aba({ to, rotulo, curto, icone: Icone }: ItemNav) {
   )
 }
 
+/** Área só do desenvolvedor, separada do que a igreja usa */
+function SecaoDev({ itens }: { itens: ItemNav[] }) {
+  const escolherIgreja = useApp((s) => s.escolherIgreja)
+  return (
+    <section className="rounded-3xl border border-dashed border-amber-500/35 bg-amber-500/[0.06] p-2">
+      <div className="flex items-center gap-1.5 px-2.5 pb-1.5 pt-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-amber-700 dark:text-amber-300">
+        <CodeXml className="size-3.5" /> Desenvolvedor
+      </div>
+      <nav className="flex flex-col gap-1">
+        {itens.map((n) => <ItemLateral key={n.to} item={n} presentes={0} />)}
+        <button
+          type="button"
+          onClick={() => void escolherIgreja(null)}
+          className="flex items-center gap-3 rounded-2xl px-2.5 py-2 text-sm font-medium text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <span className="grid size-8 place-items-center rounded-xl bg-muted/80"><ArrowLeftRight className="size-[17px]" /></span>
+          Trocar de igreja
+        </button>
+      </nav>
+    </section>
+  )
+}
+
 export function AppShell() {
   const { pathname } = useLocation()
   const papel = useApp((s) => s.papel ?? "responsavel")
@@ -182,8 +221,9 @@ export function AppShell() {
   const equipe = papel !== "responsavel"
 
   const itens = NAV.filter((n) => n.papeis.includes(papel))
-  const diaADia = itens.filter((n) => !n.gestao)
-  const gestao = itens.filter((n) => n.gestao)
+  const diaADia = itens.filter((n) => !n.grupo)
+  const gestao = itens.filter((n) => n.grupo === "gestao")
+  const dev = itens.filter((n) => n.grupo === "dev")
   // Barra inferior do celular: no máximo 4 itens + botão central de check-in para a equipe
   const abas = equipe ? itens.filter((n) => ["/", "/criancas", "/agenda", "/financeiro"].includes(n.to)) : itens.filter((n) => !NO_MENU.includes(n.to))
   const metade = Math.ceil(abas.length / 2)
@@ -205,6 +245,7 @@ export function AppShell() {
             </>
           )}
         </nav>
+        {dev.length > 0 && <SecaoDev itens={dev} />}
         <div className="mt-auto flex flex-col gap-3">
           <BaixarApp />
           <div className="border-t pt-3">
