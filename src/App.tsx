@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, type ReactNode } from "react"
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom"
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom"
 import { MotionConfig } from "motion/react"
 import { Toaster } from "@/components/ui/sonner"
 import { AvisoAtualizacao } from "@/components/AvisoAtualizacao"
@@ -24,6 +24,7 @@ const telas = {
   acessos: () => import("@/pages/Equipe"),
   igrejas: () => import("@/pages/Igrejas"),
   configuracoes: () => import("@/pages/Configuracoes"),
+  baixar: () => import("@/pages/Baixar"),
 }
 void telas.inicio()
 void telas.pais()
@@ -39,6 +40,7 @@ const Acessos = lazy(telas.acessos)
 const Igrejas = lazy(telas.igrejas)
 const Configuracoes = lazy(telas.configuracoes)
 const Entrar = lazy(telas.entrar)
+const Baixar = lazy(telas.baixar)
 const DefinirSenha = lazy(() => telas.entrar().then((m) => ({ default: m.DefinirSenha })))
 const SemAcesso = lazy(() => telas.entrar().then((m) => ({ default: m.SemAcesso })))
 const EscolherIgreja = lazy(() => telas.entrar().then((m) => ({ default: m.EscolherIgreja })))
@@ -90,7 +92,17 @@ function Carregando() {
 
 function Rotas() {
   const { pronto, sessao, perfil, iniciar } = useApp()
+  const { pathname } = useLocation()
   useEffect(() => iniciar(), [iniciar])
+
+  // Página de baixar o app (QR e link do grupo): aberta para qualquer um, sem login
+  if (pathname.startsWith("/baixar"))
+    return (
+      <Suspense fallback={null}>
+        <Baixar />
+        <AberturaPronta />
+      </Suspense>
+    )
 
   // Enquanto não sabe quem é, a abertura do index.html continua na tela
   if (!pronto) return null

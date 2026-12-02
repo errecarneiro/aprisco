@@ -1,13 +1,13 @@
 import { useEffect, useState } from "react"
 import { AnimatePresence, motion } from "motion/react"
 import { Capacitor } from "@capacitor/core"
-import { QRCodeSVG } from "qrcode.react"
 import { Check, Download, ShieldCheck } from "lucide-react"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { mola } from "@/lib/motion"
 import { LogoMarca, Luz } from "@/components/Marca"
+import { CompartilharApp, QRDoApp } from "@/components/QRApp"
 import { buscarUltimoLancamento, LINK_APK, megabytes, type Lancamento } from "@/lib/versaoApp"
 
 type Aparelho = "android" | "ios" | "computador"
@@ -109,7 +109,7 @@ function JanelaBaixar({ aberto, setAberto, aparelho }: { aberto: boolean; setAbe
         {aparelho === "android" ? (
           <div className="flex flex-col gap-4">
             <Button asChild size="lg" className="h-12 rounded-2xl text-base" onClick={() => setBaixou(true)}>
-              <a href={LINK_APK}><Download /> Baixar o app</a>
+              <a href={LINK_APK} download="aprisco.apk"><Download /> Baixar o app</a>
             </Button>
             <ol className="flex flex-col gap-3">
               <Passo n={1}>Toque em <b>Baixar o app</b> e espere terminar.</Passo>
@@ -127,17 +127,20 @@ function JanelaBaixar({ aberto, setAberto, aparelho }: { aberto: boolean; setAbe
         ) : (
           <div className="flex flex-col gap-4">
             <div className="flex items-center gap-4 rounded-2xl border p-4">
-              <motion.div initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={mola} className="shrink-0 rounded-xl bg-white p-2 ring-1 ring-neutral-200">
-                <QRCodeSVG value={LINK_APK} size={128} level="M" />
-              </motion.div>
+              <QRDoApp tamanho={128} />
               <div className="text-sm">
                 <div className="font-semibold">Aponte a câmera do Android</div>
-                <p className="text-muted-foreground">O código baixa direto a versão mais nova do app. Depois é só abrir o arquivo e tocar em <b>Instalar</b>.</p>
+                <p className="text-muted-foreground">O download começa sozinho no celular, na página do Aprisco. Depois é só abrir o arquivo e tocar em <b>Instalar</b>.</p>
               </div>
             </div>
-            <Button asChild variant="outline" className="rounded-xl"><a href={LINK_APK}><Download /> Baixar o arquivo aprisco.apk</a></Button>
+            <Button asChild variant="outline" className="rounded-xl"><a href={LINK_APK} download="aprisco.apk"><Download /> Baixar o arquivo aprisco.apk</a></Button>
           </div>
         )}
+
+        <div className="flex flex-col gap-2 border-t pt-4">
+          <div className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">Mande para as famílias</div>
+          <CompartilharApp />
+        </div>
 
         <p className="flex items-start gap-2 text-xs text-muted-foreground">
           <ShieldCheck className="mt-0.5 size-4 shrink-0 text-success" />
