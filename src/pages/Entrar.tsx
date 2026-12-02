@@ -14,7 +14,7 @@ import { useApp } from "@/lib/store"
 import { mola } from "@/lib/motion"
 import { ROTULO_PAPEL } from "@/lib/types"
 import { NovaIgreja } from "@/pages/Igrejas"
-import { FundoVivo, LogoMarca } from "@/components/Marca"
+import { FundoVivo, LogoMarca, Luz } from "@/components/Marca"
 import { BaixarApp } from "@/components/BaixarApp"
 
 /** Moldura das telas de acesso (login, senha, escolha de igreja) */
@@ -38,8 +38,8 @@ function PainelMarca() {
   return (
     <section className="relative hidden overflow-hidden bg-marca p-12 text-white lg:flex lg:flex-col lg:justify-between">
       <div aria-hidden className="pontilhado absolute inset-0 opacity-50" />
-      <motion.div aria-hidden className="absolute -right-24 -top-24 size-96 rounded-full bg-sun/35 blur-3xl" animate={{ scale: [1, 1.15, 1] }} transition={{ duration: 9, repeat: Infinity }} />
-      <motion.div aria-hidden className="absolute -bottom-32 -left-20 size-[28rem] rounded-full bg-fuchsia-400/25 blur-3xl" animate={{ scale: [1.1, 1, 1.1] }} transition={{ duration: 12, repeat: Infinity }} />
+      <Luz className="-right-40 -top-40 size-[36rem]" cor="var(--sun)" forca={40} respirar duracao={9} />
+      <Luz className="-bottom-56 -left-40 size-[42rem]" cor="oklch(0.7 0.2 320)" forca={28} respirar duracao={12} />
 
       <div className="relative flex items-center gap-3">
         <LogoMarca className="size-11 ring-2 ring-white/30" />

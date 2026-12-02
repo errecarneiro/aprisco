@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button"
 import { useApp, useJanelas, useSalasAtivas } from "@/lib/store"
 import { faixaTexto, fmtHora, primeiroNome } from "@/lib/format"
 import { mola } from "@/lib/motion"
+import { useLeve } from "@/lib/desempenho"
 import { cn } from "@/lib/utils"
 import { AlertaAlergia, AvatarCrianca, CabecalhoPagina, Cascata, ItemCascata, NumeroAnimado, Vazio } from "@/components/comum"
 import { PainelCelebracoes } from "@/components/Celebracoes"
@@ -13,6 +14,7 @@ export default function Checkin() {
   const { criancas, checkins } = useApp()
   const { abrirCheckin, abrirSaida, abrirFicha } = useJanelas()
   const salas = useSalasAtivas()
+  const leve = useLeve()
   const [sala, setSala] = useState<string>("Todas")
   const nomeSala = salas.find((x) => x.id === sala)?.nome
 
@@ -24,6 +26,8 @@ export default function Checkin() {
   const saidas = comCrianca.filter((k) => k.saida).sort((a, b) => b.saida!.localeCompare(a.saida!)).slice(0, 6)
   const crianca = (id: string) => criancas.find((c) => c.id === id)!
 
+  // lista longa ou celular simples: sem reorganização animada (pesa muito)
+  const animarLista = !leve && visiveis.length <= 40
   return (
     <div className="flex flex-col gap-6">
       <CabecalhoPagina icone={<QrCode />}
@@ -71,15 +75,15 @@ export default function Checkin() {
             <h2 className="text-lg font-bold">{sala === "Todas" ? "Todas as salas" : nomeSala}</h2>
             {sala !== "Todas" && <Button size="sm" variant="ghost" className="rounded-xl" onClick={() => setSala("Todas")}>Ver todas</Button>}
           </div>
-          <motion.ul layout className="flex flex-col">
+          <motion.ul layout={animarLista} className="flex flex-col">
             <AnimatePresence initial={true} mode="popLayout">
               {visiveis.map((k, i) => {
                 const c = crianca(k.criancaId)
                 return (
                   <motion.li
-                    layout
+                    layout={animarLista}
                     key={k.id}
-                    initial={{ opacity: 0, x: -14 }}
+                    initial={animarLista ? { opacity: 0, x: -14 } : false}
                     animate={{ opacity: 1, x: 0, transition: { ...mola, delay: Math.min(i * 0.04, 0.3) } }}
                     exit={{ opacity: 0, x: 40, transition: { duration: 0.22 } }}
                     className="flex items-center gap-3 rounded-2xl px-2 py-2.5 hover:bg-muted/60"

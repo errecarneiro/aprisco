@@ -7,6 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useApp, useIgrejaAtual } from "@/lib/store"
 import { mensagemErro } from "@/lib/supabase"
 import { mola } from "@/lib/motion"
+import { useLeve } from "@/lib/desempenho"
 import { cn } from "@/lib/utils"
 import { ROTULO_PAPEL, type Membro, type PapelIgreja } from "@/lib/types"
 import { CabecalhoPagina, Foto } from "@/components/comum"
@@ -26,6 +27,7 @@ export default function Acessos() {
   const [convite, setConvite] = useState<{ aberta: boolean; inicial?: { nome?: string; email?: string; telefone?: string; papel?: PapelIgreja; novaSenha?: boolean } }>({ aberta: false })
   const [filtro, setFiltro] = useState<PapelIgreja | "todos">("todos")
   const [confirmarRemocao, setConfirmarRemocao] = useState<string | null>(null)
+  const leve = useLeve()
 
   const lista = useMemo(
     () => membros.filter((m) => filtro === "todos" || m.papel === filtro).sort((a, b) => ORDEM.indexOf(a.papel) - ORDEM.indexOf(b.papel) || (a.nome || contatoDe(a.email)).localeCompare(b.nome || contatoDe(b.email))),
@@ -41,6 +43,8 @@ export default function Acessos() {
     }
   }
 
+  // lista longa ou celular simples: sem reorganização animada (pesa muito)
+  const animarLista = !leve && lista.length <= 40
   return (
     <div className="flex flex-col gap-6">
       <CabecalhoPagina icone={<KeyRound />}
@@ -69,9 +73,9 @@ export default function Acessos() {
               const ativo = !!m.usuario_id
               return (
                 <motion.li
-                  layout
+                  layout={animarLista}
                   key={m.id}
-                  initial={{ opacity: 0, y: 8 }}
+                  initial={animarLista ? { opacity: 0, y: 8 } : false}
                   animate={{ opacity: 1, y: 0, transition: { ...mola, delay: Math.min(i * 0.03, 0.3) } }}
                   exit={{ opacity: 0, x: 30 }}
                   className="flex flex-wrap items-center gap-3 rounded-2xl px-2 py-3 hover:bg-muted/50"

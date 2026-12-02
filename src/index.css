@@ -176,7 +176,7 @@
     background-image:
       radial-gradient(60rem 40rem at 100% -10%, oklch(0.58 0.2 285 / 0.08), transparent 60%),
       radial-gradient(50rem 36rem at -10% 110%, oklch(0.83 0.15 78 / 0.12), transparent 60%);
-    background-attachment: fixed;
+    /* sem "background-attachment: fixed": ele obriga o celular a repintar a tela inteira a cada rolagem */
   }
   .dark body {
     background-image:
@@ -222,4 +222,93 @@
 @utility pontilhado {
   background-image: radial-gradient(oklch(1 0 0 / 0.18) 1px, transparent 1px);
   background-size: 18px 18px;
+}
+
+/* ---------- Abertura e desempenho ---------- */
+
+/* O app surge por baixo da abertura que se desfaz */
+#root.surgindo {
+  animation: app-surge 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes app-surge {
+  from { opacity: 0; transform: translateY(14px) scale(0.985); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Luzes do fundo: degradê simples (sem blur) animado só com transform, que a placa de vídeo faz sozinha */
+.luz-fundo {
+  position: absolute;
+  border-radius: 9999px;
+  background: radial-gradient(closest-side, var(--cor), transparent);
+  will-change: transform;
+  animation: luz-deriva var(--duracao, 20s) ease-in-out infinite alternate;
+}
+@keyframes luz-deriva {
+  from { transform: translate3d(0, 0, 0) scale(1); }
+  to { transform: translate3d(var(--dx, 30px), var(--dy, 30px), 0) scale(1.08); }
+}
+.luz-respira {
+  animation: luz-respira var(--duracao, 8s) ease-in-out infinite alternate;
+}
+@keyframes luz-respira {
+  from { transform: scale(1); opacity: 0.75; }
+  to { transform: scale(1.15); opacity: 1; }
+}
+
+/* Linha que varre o leitor de QR */
+.leitor-linha {
+  animation: leitor-varre 2.4s ease-in-out infinite;
+}
+@keyframes leitor-varre {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(calc(var(--altura-leitor, 68cqh))); }
+}
+
+/*
+ * Modo leve: ligado sozinho em celular simples (pouca memória/processador, economia de dados)
+ * ou quando o app percebe que as animações estão engasgando. Tira o que mais pesa na placa de vídeo:
+ * vidro desfocado, enfeites em loop e desfoques. As transições curtas continuam.
+ */
+.leve .vidro {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  background-color: color-mix(in oklab, var(--card) 96%, transparent);
+}
+.leve .backdrop-blur,
+.leve [class*="backdrop-blur"] {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+.leve .luz-fundo,
+.leve .luz-respira,
+.leve .anel-pulso,
+.leve .balanca,
+.leve .animate-flutuar,
+.leve .animate-brilho {
+  animation: none !important;
+  will-change: auto;
+}
+.leve [class*="blur-"]:not([class*="backdrop-blur"]) {
+  filter: none !important;
+}
+
+/* Enfeites em loop feitos em CSS (rodam na placa de vídeo, não no processador) */
+.anel-pulso { animation: anel-pulso 2.2s cubic-bezier(0.22, 1, 0.36, 1) infinite; }
+@keyframes anel-pulso {
+  from { transform: scale(1); opacity: 0.7; }
+  to { transform: scale(1.35); opacity: 0; }
+}
+.balanca { animation: balanca 3s ease-in-out infinite; transform-origin: 50% 60%; }
+@keyframes balanca {
+  0%, 100% { transform: rotate(0deg); }
+  33% { transform: rotate(8deg); }
+  66% { transform: rotate(-6deg); }
+}
+.barra-corre { animation: barra-corre 1.2s cubic-bezier(0.65, 0, 0.35, 1) infinite; }
+@keyframes barra-corre {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(200%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .luz-fundo, .luz-respira, .anel-pulso, .balanca, .leitor-linha { animation: none !important; }
 }

@@ -1,19 +1,15 @@
-import { useState } from "react"
-import { NavLink, useLocation, useNavigate, useOutlet } from "react-router-dom"
+import { Suspense, useState } from "react"
+import { NavLink, useLocation, useOutlet } from "react-router-dom"
 import { AnimatePresence, motion } from "motion/react"
-import { ArrowLeftRight, Building2, CalendarDays, CircleUserRound, CodeXml, House, KeyRound, LogOut, Monitor, Moon, QrCode, Settings, Smartphone, Sun, Users, Wallet, type LucideIcon } from "lucide-react"
-import { useTema, type Tema } from "@/lib/tema"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { ArrowLeftRight, Building2, CalendarDays, CodeXml, House, KeyRound, QrCode, Settings, Smartphone, Users, Wallet, type LucideIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { mola, pagina } from "@/lib/motion"
-import { iniciais } from "@/lib/format"
 import { useApp, useIgrejaAtual, useJanelas } from "@/lib/store"
-import { ROTULO_PAPEL, type Papel } from "@/lib/types"
+import type { Papel } from "@/lib/types"
 import { Janelas } from "@/components/janelas/Janelas"
 import { FundoVivo, LogoMarca } from "@/components/Marca"
 import { BaixarApp } from "@/components/BaixarApp"
-import { JanelaMeuPerfil } from "@/components/MeuPerfil"
-import { contatoDe } from "@/lib/contato"
+import { BotaoConta } from "@/components/PainelConta"
 
 type ItemNav = { to: string; rotulo: string; curto?: string; icone: LucideIcon; papeis: Papel[]; grupo?: "gestao" | "dev" }
 
@@ -49,116 +45,19 @@ function Logo() {
   )
 }
 
-function MenuUsuario({ alinhar = "end", completo }: { alinhar?: "start" | "end"; completo?: boolean }) {
-  const { perfil, sessao, sair, papel, igrejas, escolherIgreja, fotos } = useApp()
-  const igreja = useIgrejaAtual()
-  const [editarPerfil, setEditarPerfil] = useState(false)
-  const login = contatoDe(sessao?.user.email)
-  const nome = perfil?.nome || login
-  const urlFoto = perfil?.foto ? fotos[perfil.foto] : undefined
-  const podeTrocar = igrejas.length > 1 || !!perfil?.desenvolvedor
-  const irPara = useNavigate()
-  const noMenu = papel ? NAV.filter((n) => n.papeis.includes(papel) && NO_MENU.includes(n.to)) : []
-  const paginas = noMenu.filter((n) => n.grupo !== "dev")
-  const paginasDev = noMenu.filter((n) => n.grupo === "dev")
+/** Enquanto a tela ainda está chegando (internet lenta): blocos que pulsam no lugar do conteúdo */
+function EsqueletoPagina() {
   return (
-    <>
-    <DropdownMenu>
-      <DropdownMenuTrigger className={cn("flex items-center gap-3 rounded-2xl text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring", completo && "w-full p-2 hover:bg-muted/70")}>
-        <span className="relative grid size-10 shrink-0 place-items-center overflow-hidden rounded-xl bg-marca-quente font-display text-sm font-bold text-white shadow-md shadow-sun/30">
-          {iniciais(nome)}
-          {urlFoto && <img src={urlFoto} alt="" className="absolute inset-0 size-full object-cover" />}
-        </span>
-        {completo && (
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-sm font-semibold">{nome}</span>
-            <span className="block text-xs text-muted-foreground">{papel && ROTULO_PAPEL[papel]}</span>
-          </span>
-        )}
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align={alinhar} className="w-60 rounded-2xl p-1.5">
-        <DropdownMenuLabel>
-          <div className="truncate">{nome}</div>
-          <div className="truncate text-xs font-normal text-muted-foreground">{login}</div>
-        </DropdownMenuLabel>
-        <DropdownMenuItem className="rounded-lg" onClick={() => setEditarPerfil(true)}>
-          <CircleUserRound /> Meu perfil e foto
-        </DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <div className="mx-1 my-1 rounded-xl bg-muted/70 px-2.5 py-2 text-xs">
-          <div className="text-muted-foreground">Igreja atual</div>
-          <div className="truncate font-semibold">{igreja?.nome}</div>
-          <div className="text-muted-foreground">{papel && ROTULO_PAPEL[papel]}</div>
-        </div>
-        {paginas.length > 0 && <DropdownMenuSeparator />}
-        {paginas.map((n) => (
-          <DropdownMenuItem key={n.to} className="rounded-lg" onClick={() => irPara(n.to)}>
-            <n.icone /> {n.rotulo}
-          </DropdownMenuItem>
-        ))}
-        {podeTrocar && !perfil?.desenvolvedor && (
-          <DropdownMenuItem className="rounded-lg" onClick={() => void escolherIgreja(null)}>
-            <ArrowLeftRight /> Trocar de igreja
-          </DropdownMenuItem>
-        )}
-        {perfil?.desenvolvedor && (
-          <>
-            <DropdownMenuSeparator />
-            <div className="flex items-center gap-1.5 px-2.5 pb-1 pt-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-amber-700 dark:text-amber-300"><CodeXml className="size-3.5" /> Desenvolvedor</div>
-            {paginasDev.map((n) => (
-              <DropdownMenuItem key={n.to} className="rounded-lg" onClick={() => irPara(n.to)}>
-                <n.icone /> {n.rotulo}
-              </DropdownMenuItem>
-            ))}
-            <DropdownMenuItem className="rounded-lg" onClick={() => void escolherIgreja(null)}>
-              <ArrowLeftRight /> Trocar de igreja
-            </DropdownMenuItem>
-          </>
-        )}
-        <DropdownMenuSeparator />
-        <EscolherTema />
-        <DropdownMenuSeparator />
-        <DropdownMenuItem onClick={() => void sair()} className="rounded-lg text-destructive focus:text-destructive">
-          <LogOut /> Sair
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
-    <JanelaMeuPerfil aberta={editarPerfil} setAberta={setEditarPerfil} />
-    </>
-  )
-}
-
-const TEMAS: { id: Tema; rotulo: string; icone: LucideIcon }[] = [
-  { id: "claro", rotulo: "Claro", icone: Sun },
-  { id: "escuro", rotulo: "Escuro", icone: Moon },
-  { id: "automatico", rotulo: "Auto", icone: Monitor },
-]
-
-/** Claro, escuro ou igual ao aparelho */
-function EscolherTema() {
-  const { tema, definir } = useTema()
-  return (
-    <div className="px-1 py-1">
-      <div className="px-1.5 pb-1.5 text-xs text-muted-foreground">Aparência</div>
-      <div className="grid grid-cols-3 gap-1 rounded-xl bg-muted p-1">
-        {TEMAS.map(({ id, rotulo, icone: Icone }) => (
-          <button
-            key={id}
-            type="button"
-            onClick={() => definir(id)}
-            className={cn("relative flex flex-col items-center gap-0.5 rounded-lg py-1.5 text-[11px] font-semibold transition-colors", tema === id ? "text-foreground" : "text-muted-foreground hover:text-foreground")}
-          >
-            {tema === id && <motion.span layoutId="tema-ativo" transition={mola} className="absolute inset-0 rounded-lg bg-background shadow-sm" />}
-            <Icone className="relative size-4" />
-            <span className="relative">{rotulo}</span>
-          </button>
-        ))}
+    <div className="flex animate-pulse flex-col gap-5" aria-busy="true" aria-label="Carregando">
+      <div className="h-9 w-48 rounded-xl bg-muted" />
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        {[0, 1, 2, 3].map((i) => <div key={i} className="h-24 rounded-3xl bg-muted/80" />)}
       </div>
+      <div className="h-64 rounded-3xl bg-muted/60" />
     </div>
   )
 }
 
-/** Congela o conteúdo da rota que está saindo, para a animação de saída mostrar a tela certa */
 function RotaCongelada() {
   const o = useOutlet()
   const [congelada] = useState(o)
@@ -263,7 +162,7 @@ export function AppShell() {
         <div className="mt-auto flex flex-col gap-3">
           <BaixarApp />
           <div className="border-t pt-3">
-            <MenuUsuario alinhar="start" completo />
+            <BotaoConta completo />
           </div>
         </div>
       </aside>
@@ -279,7 +178,7 @@ export function AppShell() {
                   <Smartphone className="size-5" />
                 </NavLink>
               )}
-              <MenuUsuario />
+              <BotaoConta />
             </div>
           </div>
         </header>
@@ -287,7 +186,9 @@ export function AppShell() {
         <main className="mx-auto w-full max-w-6xl px-4 pb-36 pt-5 sm:px-6 md:px-8 md:pb-12 md:pt-8">
           <AnimatePresence mode="wait" initial={false}>
             <motion.div key={pathname} variants={pagina} initial="inicial" animate="entra" exit="sai">
-              <RotaCongelada />
+              <Suspense fallback={<EsqueletoPagina />}>
+                <RotaCongelada />
+              </Suspense>
             </motion.div>
           </AnimatePresence>
         </main>
@@ -307,7 +208,7 @@ export function AppShell() {
                 className="relative -mt-9 grid size-[60px] place-items-center rounded-[22px] bg-marca text-white shadow-xl shadow-primary/40 ring-[5px] ring-background"
                 aria-label="Fazer check-in"
               >
-                <motion.span aria-hidden className="absolute inset-0 rounded-[22px] ring-2 ring-primary/50" animate={{ scale: [1, 1.35], opacity: [0.7, 0] }} transition={{ duration: 2.2, repeat: Infinity, ease: "easeOut" }} />
+                <span aria-hidden className="anel-pulso absolute inset-0 rounded-[22px] ring-2 ring-primary/50" />
                 <QrCode className="size-6" />
               </motion.button>
             </div>

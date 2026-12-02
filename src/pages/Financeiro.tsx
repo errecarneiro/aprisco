@@ -11,6 +11,7 @@ import { mensagemErro } from "@/lib/supabase"
 import { brl, fmtDiaMes, hoje, isoData, MESES_LONGOS } from "@/lib/format"
 import { mola } from "@/lib/motion"
 import { CATEGORIAS_PADRAO, type TipoLancamento } from "@/lib/types"
+import { useLeve } from "@/lib/desempenho"
 import { cn } from "@/lib/utils"
 import { CabecalhoPagina, Cascata, ItemCascata, NumeroAnimado } from "@/components/comum"
 import { Campo } from "@/components/janelas/Janelas"
@@ -25,6 +26,7 @@ export default function Financeiro() {
   const meses = useMemo(() => [...new Set(lancamentos.map((l) => l.data.slice(0, 7)))].sort().reverse(), [lancamentos])
   const [mes, setMes] = useState(meses[0] ?? isoData(hoje()).slice(0, 7))
   const [filtro, setFiltro] = useState<"todos" | TipoLancamento>("todos")
+  const leve = useLeve()
   const [novo, setNovo] = useState(false)
 
   const doMes = lancamentos.filter((l) => l.data.startsWith(mes)).sort((a, b) => b.data.localeCompare(a.data))
@@ -40,6 +42,8 @@ export default function Financeiro() {
   const catE = porCategoria("entrada"), catS = porCategoria("saida")
   const maximo = Math.max(1, ...catE.map((c) => c[1]), ...catS.map((c) => c[1]))
 
+  // lista longa ou celular simples: sem reorganização animada (pesa muito)
+  const animarLista = !leve && lista.length <= 40
   return (
     <div className="flex flex-col gap-6">
       <CabecalhoPagina icone={<Wallet />}
@@ -79,9 +83,9 @@ export default function Financeiro() {
             <AnimatePresence initial={true} mode="popLayout">
               {lista.map((l, i) => (
                 <motion.li
-                  layout
+                  layout={animarLista}
                   key={l.id}
-                  initial={{ opacity: 0, y: 8 }}
+                  initial={animarLista ? { opacity: 0, y: 8 } : false}
                   animate={{ opacity: 1, y: 0, transition: { delay: Math.min(i * 0.025, 0.3) } }}
                   exit={{ opacity: 0, transition: { duration: 0.12 } }}
                   className="flex items-center gap-3 rounded-2xl px-2 py-2.5 hover:bg-muted/50"

@@ -1,6 +1,7 @@
 import { useMemo, type ReactNode } from "react"
 import { Link } from "react-router-dom"
 import { motion } from "motion/react"
+import { Luz } from "@/components/Marca"
 import { ArrowRight, Baby, Cake, CalendarDays, Heart, LogOut, QrCode, Star, TriangleAlert, Users, Wallet } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { useAdmin, useApp, useJanelas, useSalasAtivas } from "@/lib/store"
@@ -47,8 +48,8 @@ export default function Inicio() {
               <span key={i} className="animate-flutuar grid size-11 place-items-center rounded-2xl bg-white/12 ring-1 ring-white/20 backdrop-blur" style={{ animationDelay: `${i * 1.2}s` }}>{icone}</span>
             ))}
           </div>
-          <motion.div aria-hidden className="pointer-events-none absolute -right-16 -top-20 size-72 rounded-full bg-sun/30 blur-3xl" animate={{ scale: [1, 1.12, 1], opacity: [0.7, 1, 0.7] }} transition={{ duration: 8, repeat: Infinity, ease: "easeInOut" }} />
-          <motion.div aria-hidden className="pointer-events-none absolute -bottom-24 left-1/3 size-64 rounded-full bg-white/10 blur-3xl" animate={{ x: [0, 30, 0] }} transition={{ duration: 10, repeat: Infinity, ease: "easeInOut" }} />
+          <Luz className="-right-32 -top-36 size-[28rem]" cor="var(--sun)" forca={38} respirar duracao={8} />
+          <Luz className="-bottom-40 left-1/4 size-96" cor="white" forca={14} />
           <div className="relative flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
             <div>
               <p className="text-sm font-medium opacity-80">{DIAS[h.getDay()]}, {h.getDate()} de {MESES_LONGOS[h.getMonth()].toLowerCase()}</p>
@@ -180,9 +181,9 @@ export default function Inicio() {
           {/* Aniversariantes */}
           {aniversariantes.length > 0 && (
             <ItemCascata className="relative overflow-clip rounded-3xl border bg-warm p-5 md:p-6">
-              <motion.div aria-hidden className="absolute -right-3 -top-3 text-sun" animate={{ rotate: [0, 8, -6, 0] }} transition={{ duration: 3, repeat: Infinity }}>
+              <div aria-hidden className="balanca absolute -right-3 -top-3 text-sun">
                 <Cake className="size-16 opacity-30" />
-              </motion.div>
+              </div>
               <h2 className="relative mb-3 text-lg font-bold">Aniversariantes do mês</h2>
               <div className="relative flex flex-col gap-2">
                 {aniversariantes.map((c) => {
@@ -223,7 +224,7 @@ const TONS = {
 function Numero({ icone, rotulo, tom, para, children }: { icone: ReactNode; rotulo: string; tom: keyof typeof TONS; para?: string; children: ReactNode }) {
   const corpo = (
     <motion.div whileHover={{ y: -4, scale: 1.01 }} transition={mola} className="relative flex h-full flex-col gap-3 overflow-hidden rounded-3xl border bg-card p-4 shadow-sm transition-shadow hover:shadow-lg md:p-5">
-      <span aria-hidden className={cn("pointer-events-none absolute -right-8 -top-8 size-28 rounded-full opacity-70 blur-2xl", TONS[tom])} />
+      <span aria-hidden className={cn("pointer-events-none absolute -right-10 -top-10 size-32 rounded-full opacity-60 [mask-image:radial-gradient(closest-side,#000,transparent)]", TONS[tom])} />
       <div className={cn("relative grid size-11 place-items-center rounded-2xl [&_svg]:size-5", TONS[tom])}>{icone}</div>
       <div className="relative">
         <div className="font-display text-3xl font-extrabold leading-none">{children}</div>

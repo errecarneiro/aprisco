@@ -20,4 +20,19 @@ export default defineConfig({
     alias: { '@': path.resolve(__dirname, './src') },
   },
   server: { host: true, port: 5173 },
+  build: {
+    // Bibliotecas em pedaços separados: quando só o código do app muda,
+    // o celular reaproveita o resto que já está guardado e baixa só a parte nova.
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return
+          if (/[\/]node_modules[\/](react|react-dom|scheduler|react-router|react-router-dom)[\/]/.test(id)) return 'react'
+          if (id.includes('@supabase')) return 'supabase'
+          if (id.includes('motion') || id.includes('framer')) return 'motion'
+          if (id.includes('radix') || id.includes('@floating-ui')) return 'radix'
+        },
+      },
+    },
+  },
 })

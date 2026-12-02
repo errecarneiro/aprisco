@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react"
 import { AnimatePresence, motion } from "motion/react"
+import { Luz } from "@/components/Marca"
 import { Bell, CalendarDays, HeartHandshake, QrCode, Smartphone } from "lucide-react"
 import { QRCodeSVG } from "qrcode.react"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -52,7 +53,7 @@ export default function Pais() {
         <AnimatePresence mode="wait">
           <motion.div key={pai} initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -24 }} transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }} className={ehResponsavel ? "flex flex-col gap-4" : "flex max-h-[720px] flex-col gap-4 overflow-y-auto rounded-[32px] p-3"}>
             <div className="relative overflow-clip rounded-3xl bg-hero p-5 text-hero-foreground">
-              <motion.div aria-hidden className="absolute -right-10 -top-10 size-40 rounded-full bg-sun/35 blur-2xl" animate={{ scale: [1, 1.15, 1] }} transition={{ duration: 6, repeat: Infinity }} />
+              <Luz className="-right-20 -top-20 size-60" cor="var(--sun)" forca={45} respirar duracao={6} />
               <div className="relative flex items-start justify-between">
                 <div>
                   <div className="text-sm opacity-80">Olá,</div>

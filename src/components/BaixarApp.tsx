@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { mola } from "@/lib/motion"
-import { LogoMarca } from "@/components/Marca"
+import { LogoMarca, Luz } from "@/components/Marca"
 import { buscarUltimoLancamento, LINK_APK, megabytes, type Lancamento } from "@/lib/versaoApp"
 
 type Aparelho = "android" | "ios" | "computador"
@@ -90,7 +90,7 @@ function JanelaBaixar({ aberto, setAberto, aparelho }: { aberto: boolean; setAbe
       <DialogContent className="max-h-[92dvh] overflow-y-auto rounded-3xl sm:max-w-md">
         <div className="relative -mx-6 -mt-6 mb-2 overflow-hidden rounded-t-3xl bg-marca px-6 pb-6 pt-8 text-white">
           <div aria-hidden className="pontilhado absolute inset-0 opacity-60" />
-          <motion.div aria-hidden className="absolute -right-10 -top-10 size-40 rounded-full bg-sun/40 blur-2xl" animate={{ scale: [1, 1.2, 1] }} transition={{ duration: 6, repeat: Infinity }} />
+          <Luz className="-right-20 -top-20 size-60" cor="var(--sun)" forca={50} respirar duracao={6} />
           <div className="relative flex items-center gap-4">
             <motion.div initial={{ scale: 0.5, rotate: -15 }} animate={{ scale: 1, rotate: 0 }} transition={mola} className="grid size-16 place-items-center rounded-3xl bg-white/15 ring-1 ring-white/25 backdrop-blur">
               <LogoMarca className="size-12 shadow-none" animar={false} />

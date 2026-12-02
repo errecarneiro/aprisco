@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input"
 import { useApp, useJanelas, useSalasAtivas } from "@/lib/store"
 import { idadeTexto, salaDaCrianca } from "@/lib/format"
 import { mola } from "@/lib/motion"
+import { useLeve } from "@/lib/desempenho"
 import { cn } from "@/lib/utils"
 import { AlertaAlergia, AvatarCrianca, CabecalhoPagina, Vazio } from "@/components/comum"
 
@@ -14,6 +15,7 @@ export default function Criancas() {
   const { abrirFicha, abrirNovaCrianca } = useJanelas()
   const [busca, setBusca] = useState("")
   const salas = useSalasAtivas()
+  const leve = useLeve()
   const [filtro, setFiltro] = useState<string>("Todas")
   const salaDe = (c: Parameters<typeof salaDaCrianca>[0]) => salaDaCrianca(c, salas)
 
@@ -29,6 +31,8 @@ export default function Criancas() {
   const contagem = (s: string) => (s === "Todas" ? criancas.length : s === "sem" ? criancas.filter((c) => !salaDe(c)).length : criancas.filter((c) => salaDe(c)?.id === s).length)
   const filtros = [{ id: "Todas", nome: "Todas" }, ...salas, ...(contagem("sem") > 0 ? [{ id: "sem", nome: "Sem sala" }] : [])]
 
+  // lista longa ou celular simples: sem reorganização animada (pesa muito)
+  const animarLista = !leve && lista.length <= 40
   return (
     <div className="flex flex-col gap-5">
       <CabecalhoPagina icone={<Users />}
@@ -51,14 +55,14 @@ export default function Criancas() {
         ))}
       </div>
 
-      <motion.div layout className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      <motion.div layout={animarLista} className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         <AnimatePresence mode="popLayout" initial={true}>
           {lista.map((c, i) => {
             return (
               <motion.button
-                layout
+                layout={animarLista}
                 key={c.id}
-                initial={{ opacity: 0, y: 14, scale: 0.98 }}
+                initial={animarLista ? { opacity: 0, y: 14, scale: 0.98 } : false}
                 animate={{ opacity: 1, y: 0, scale: 1, transition: { ...mola, delay: Math.min(i * 0.035, 0.35) } }}
                 exit={{ opacity: 0, scale: 0.95, transition: { duration: 0.15 } }}
                 whileHover={{ y: -3 }}

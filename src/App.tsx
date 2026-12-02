@@ -1,22 +1,65 @@
-import { useEffect, type ReactNode } from "react"
+import { Suspense, lazy, useEffect, type ReactNode } from "react"
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom"
-import { MotionConfig, motion } from "motion/react"
+import { MotionConfig } from "motion/react"
 import { Toaster } from "@/components/ui/sonner"
 import { AvisoAtualizacao } from "@/components/AvisoAtualizacao"
 import { FundoVivo, LogoMarca } from "@/components/Marca"
 import { AppShell } from "@/components/layout/AppShell"
 import { useApp } from "@/lib/store"
+import { fecharAbertura } from "@/lib/abertura"
 import type { Papel } from "@/lib/types"
-import Inicio from "@/pages/Inicio"
-import Criancas from "@/pages/Criancas"
-import Checkin from "@/pages/Checkin"
-import Agenda from "@/pages/Agenda"
-import Financeiro from "@/pages/Financeiro"
-import Pais from "@/pages/Pais"
-import Acessos from "@/pages/Equipe"
-import Igrejas from "@/pages/Igrejas"
-import Configuracoes from "@/pages/Configuracoes"
-import Entrar, { DefinirSenha, EscolherIgreja, SemAcesso } from "@/pages/Entrar"
+
+/*
+ * Cada tela é um pedaço separado: o celular baixa e processa só o necessário para abrir.
+ * As telas de entrada já começam a baixar junto com o login; as outras chegam quando o celular está folgado.
+ */
+const telas = {
+  inicio: () => import("@/pages/Inicio"),
+  pais: () => import("@/pages/Pais"),
+  entrar: () => import("@/pages/Entrar"),
+  criancas: () => import("@/pages/Criancas"),
+  checkin: () => import("@/pages/Checkin"),
+  agenda: () => import("@/pages/Agenda"),
+  financeiro: () => import("@/pages/Financeiro"),
+  acessos: () => import("@/pages/Equipe"),
+  igrejas: () => import("@/pages/Igrejas"),
+  configuracoes: () => import("@/pages/Configuracoes"),
+}
+void telas.inicio()
+void telas.pais()
+void telas.entrar()
+
+const Inicio = lazy(telas.inicio)
+const Pais = lazy(telas.pais)
+const Criancas = lazy(telas.criancas)
+const Checkin = lazy(telas.checkin)
+const Agenda = lazy(telas.agenda)
+const Financeiro = lazy(telas.financeiro)
+const Acessos = lazy(telas.acessos)
+const Igrejas = lazy(telas.igrejas)
+const Configuracoes = lazy(telas.configuracoes)
+const Entrar = lazy(telas.entrar)
+const DefinirSenha = lazy(() => telas.entrar().then((m) => ({ default: m.DefinirSenha })))
+const SemAcesso = lazy(() => telas.entrar().then((m) => ({ default: m.SemAcesso })))
+const EscolherIgreja = lazy(() => telas.entrar().then((m) => ({ default: m.EscolherIgreja })))
+
+/** Baixa as outras telas quando o celular está folgado, para trocar de tela sem esperar */
+function baixarRestoQuandoFolgado() {
+  const depois = (f: () => void) =>
+    typeof window.requestIdleCallback === "function" ? window.requestIdleCallback(f, { timeout: 4000 }) : setTimeout(f, 1500)
+  depois(() => {
+    for (const t of Object.values(telas)) void t().catch(() => {})
+  })
+}
+
+/** Fica dentro do mesmo Suspense da tela: só roda quando a tela já está pronta para aparecer */
+function AberturaPronta() {
+  useEffect(() => {
+    fecharAbertura()
+    baixarRestoQuandoFolgado()
+  }, [])
+  return null
+}
 
 const EQUIPE: Papel[] = ["desenvolvedor", "admin", "equipe"]
 const ADMIN: Papel[] = ["desenvolvedor", "admin"]
@@ -33,14 +76,12 @@ function Carregando() {
       <FundoVivo intenso />
       <div className="flex flex-col items-center gap-5">
         <div className="relative">
-          <motion.span aria-hidden className="absolute inset-0 rounded-3xl bg-primary/40" animate={{ scale: [1, 1.6], opacity: [0.6, 0] }} transition={{ duration: 1.6, repeat: Infinity, ease: "easeOut" }} />
-          <motion.div animate={{ scale: [1, 1.06, 1] }} transition={{ duration: 1.6, repeat: Infinity }}>
-            <LogoMarca className="size-16 rounded-3xl" animar={false} />
-          </motion.div>
+          <span aria-hidden className="anel-pulso absolute inset-0 rounded-3xl bg-primary/30" />
+          <LogoMarca className="size-16 rounded-3xl" animar={false} />
         </div>
         <div className="font-display text-xl font-extrabold tracking-tight">Aprisco</div>
         <div className="h-1 w-28 overflow-hidden rounded-full bg-muted">
-          <motion.div className="h-full w-1/2 rounded-full bg-marca" animate={{ x: ["-100%", "200%"] }} transition={{ duration: 1.2, repeat: Infinity, ease: "easeInOut" }} />
+          <div className="barra-corre h-full w-1/2 rounded-full bg-marca" />
         </div>
       </div>
     </div>
@@ -48,12 +89,22 @@ function Carregando() {
 }
 
 function Rotas() {
-  const { pronto, sessao, perfil, definirSenha, igrejas, igrejaId, papel, iniciar } = useApp()
+  const { pronto, sessao, perfil, iniciar } = useApp()
   useEffect(() => iniciar(), [iniciar])
 
-  if (!pronto) return <Carregando />
-  if (!sessao) return <Entrar />
-  if (!perfil) return <Carregando />
+  // Enquanto não sabe quem é, a abertura do index.html continua na tela
+  if (!pronto) return null
+  return (
+    <Suspense fallback={window.__aberturaFechada ? <Carregando /> : null}>
+      {sessao && !perfil ? <Carregando /> : <Tela />}
+      <AberturaPronta />
+    </Suspense>
+  )
+}
+
+function Tela() {
+  const { sessao, perfil, definirSenha, igrejas, igrejaId, papel } = useApp()
+  if (!sessao || !perfil) return <Entrar />
   if (definirSenha) return <DefinirSenha />
   if (igrejas.length === 0 && !perfil.desenvolvedor) return <SemAcesso />
   if (!igrejaId || !papel) return <EscolherIgreja />
