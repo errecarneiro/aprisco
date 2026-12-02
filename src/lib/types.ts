@@ -1,5 +1,3 @@
-import type { Sala } from "./format"
-
 export type Responsavel = {
   id?: string
   nome: string
@@ -36,6 +34,31 @@ export type Igreja = {
   id: string
   nome: string
   cidade: string
+  telefone: string
+  endereco: string
+  tipos_evento: string[]
+  categorias_entrada: string[]
+  categorias_saida: string[]
+  /** check-in só com a celebração da sala aberta */
+  exigir_celebracao: boolean
+  /** não deixa passar da capacidade da sala */
+  bloquear_sala_lotada: boolean
+  /** equipe pode fazer saída sem código (se não, só o administrador) */
+  permitir_saida_manual: boolean
+}
+
+export type Sala = {
+  id: string
+  nome: string
+  idadeMinMeses: number
+  /** inclusive: "até 2 anos" = 35 meses */
+  idadeMaxMeses: number
+  capacidade: number | null
+  cor: string
+  local: string
+  descricao: string
+  ativa: boolean
+  ordem: number
 }
 
 export type Membro = {
@@ -60,6 +83,8 @@ export type Crianca = {
   genero: "" | "Feminino" | "Masculino"
   diagnostico: string
   foto: string | null
+  /** sala fixa escolhida pela equipe; vazio = pela idade */
+  salaId: string | null
   responsaveis: Responsavel[]
   cor: string
 }
@@ -67,7 +92,9 @@ export type Crianca = {
 export type Celebracao = {
   id: string
   titulo: string
-  sala: Sala
+  /** nome da sala no momento (fica no histórico) */
+  sala: string
+  salaId: string | null
   /** ISO datetime */
   inicio: string
   fim: string
@@ -92,7 +119,8 @@ export type Checkin = {
   id: string
   criancaId: string
   codigo: string
-  sala: Sala
+  sala: string
+  salaId: string | null
   /** ISO datetime */
   entrada: string
   saida?: string
@@ -105,8 +133,8 @@ export type Checkin = {
   entregueNome: string | null
 }
 
-export const TIPOS_EVENTO = ["Culto", "Kids", "Ensaio", "Reunião", "Retiro"] as const
-export type TipoEvento = (typeof TIPOS_EVENTO)[number]
+export const TIPOS_EVENTO_PADRAO = ["Culto", "Kids", "Ensaio", "Reunião", "Retiro"]
+export type TipoEvento = string
 
 export type Evento = {
   id: string
@@ -123,7 +151,7 @@ export type Evento = {
 
 export type TipoLancamento = "entrada" | "saida"
 
-export const CATEGORIAS: Record<TipoLancamento, string[]> = {
+export const CATEGORIAS_PADRAO: Record<TipoLancamento, string[]> = {
   entrada: ["Dízimos", "Ofertas", "Missões", "Eventos", "Outras entradas"],
   saida: ["Contas fixas", "Aluguel", "Ministério Kids", "Manutenção", "Missões", "Eventos", "Outras saídas"],
 }

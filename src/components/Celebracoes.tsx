@@ -6,9 +6,9 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { useApp, useJanelas } from "@/lib/store"
+import { useApp, useJanelas, useSalasAtivas } from "@/lib/store"
 import { mensagemErro } from "@/lib/supabase"
-import { FAIXA_ETARIA, fmtDiaIso, fmtHora, hoje, isoData, SALAS, type Sala } from "@/lib/format"
+import { faixaTexto, fmtDiaIso, fmtHora, hoje, isoData } from "@/lib/format"
 import { mola } from "@/lib/motion"
 import { cn } from "@/lib/utils"
 import type { Celebracao, Checkin } from "@/lib/types"
@@ -19,7 +19,7 @@ const conteudo = "max-h-[92dvh] overflow-y-auto sm:max-w-lg rounded-3xl"
 
 /** Painel do topo da tela de check-in: celebrações abertas agora */
 export function PainelCelebracoes() {
-  const { celebracoes, checkins, fecharCelebracoes } = useApp()
+  const { celebracoes, checkins, fecharCelebracoes, salas } = useApp()
   const [abrir, setAbrir] = useState(false)
   const [historico, setHistorico] = useState(false)
   const [vendo, setVendo] = useState<Celebracao | null>(null)
@@ -27,8 +27,11 @@ export function PainelCelebracoes() {
   const [fechando, setFechando] = useState(false)
 
   const abertas = useMemo(
-    () => celebracoes.filter((c) => !c.fechadaEm).sort((a, b) => SALAS.indexOf(a.sala) - SALAS.indexOf(b.sala) || a.inicio.localeCompare(b.inicio)),
-    [celebracoes],
+    () => {
+      const ordem = (id: string | null) => salas.find((s) => s.id === id)?.ordem ?? 99
+      return celebracoes.filter((c) => !c.fechadaEm).sort((a, b) => ordem(a.salaId) - ordem(b.salaId) || a.inicio.localeCompare(b.inicio))
+    },
+    [celebracoes, salas],
   )
   const naSala = (id: string) => checkins.filter((k) => k.celebracaoId === id && !k.saida).length
   const presentes = (id: string) => checkins.filter((k) => k.celebracaoId === id).length
@@ -138,14 +141,15 @@ export function PainelCelebracoes() {
 function JanelaAbrirCelebracao({ aberta, setAberta }: { aberta: boolean; setAberta: (v: boolean) => void }) {
   const abrirCelebracoes = useApp((s) => s.abrirCelebracoes)
   const celebracoes = useApp((s) => s.celebracoes)
-  const abertas = useMemo(() => celebracoes.filter((c) => !c.fechadaEm).map((c) => c.sala), [celebracoes])
-  const [salas, setSalas] = useState<Sala[]>([...SALAS])
+  const SALAS = useSalasAtivas()
+  const abertas = useMemo(() => celebracoes.filter((c) => !c.fechadaEm).map((c) => c.salaId), [celebracoes])
+  const [salas, setSalas] = useState<string[]>([])
   const [salvando, setSalvando] = useState(false)
   const agora = new Date()
   const horaPadrao = `${String(agora.getHours()).padStart(2, "0")}:${agora.getMinutes() < 30 ? "00" : "30"}`
   const fimPadrao = `${String(Math.min(agora.getHours() + 2, 23)).padStart(2, "0")}:${agora.getMinutes() < 30 ? "00" : "30"}`
 
-  useEffect(() => { if (aberta) setSalas(SALAS.filter((s) => !abertas.includes(s))) }, [aberta]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (aberta) setSalas(SALAS.filter((s) => !abertas.includes(s.id)).map((s) => s.id)) }, [aberta]) // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <Dialog open={aberta} onOpenChange={setAberta}>
@@ -166,7 +170,7 @@ function JanelaAbrirCelebracao({ aberta, setAberta }: { aberta: boolean; setAber
             setSalvando(true)
             try {
               await abrirCelebracoes({ titulo: g("cel-titulo"), inicio: inicio.toISOString(), fim: fim.toISOString(), salas })
-              toast.success(salas.length > 1 ? `${salas.length} salas abertas. Bom culto!` : `${salas[0]} aberta. Bom culto!`)
+              toast.success(salas.length > 1 ? `${salas.length} salas abertas. Bom culto!` : `${SALAS.find((x) => x.id === salas[0])?.nome} aberta. Bom culto!`)
               setAberta(false)
             } catch (err) {
               toast.error(mensagemErro(err))
@@ -196,12 +200,13 @@ function JanelaAbrirCelebracao({ aberta, setAberta }: { aberta: boolean; setAber
           <div className="grid gap-2">
             <div className="flex items-center justify-between">
               <Label>Salas</Label>
-              <button type="button" className="text-sm font-medium text-primary" onClick={() => setSalas(salas.length === SALAS.length ? [] : [...SALAS])}>
+              <button type="button" className="text-sm font-medium text-primary" onClick={() => setSalas(salas.length === SALAS.length ? [] : SALAS.map((x) => x.id))}>
                 {salas.length === SALAS.length ? "Limpar" : "Todas"}
               </button>
             </div>
             <div className="grid grid-cols-2 gap-2">
-              {SALAS.map((s) => {
+              {SALAS.map((sala) => {
+                const s = sala.id
                 const marcada = salas.includes(s)
                 const jaAberta = abertas.includes(s)
                 return (
@@ -213,8 +218,8 @@ function JanelaAbrirCelebracao({ aberta, setAberta }: { aberta: boolean; setAber
                     className={cn("relative overflow-clip rounded-2xl border p-3 text-left transition-colors", marcada ? "border-primary text-primary-foreground" : "bg-card hover:border-primary/40")}
                   >
                     <AnimatePresence>{marcada && <motion.span initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="absolute inset-0 bg-primary" />}</AnimatePresence>
-                    <span className="relative block text-sm font-semibold">{s}</span>
-                    <span className={cn("relative block text-xs", marcada ? "opacity-80" : "text-muted-foreground")}>{jaAberta ? "já tem uma aberta" : FAIXA_ETARIA[s]}</span>
+                    <span className="relative flex items-center gap-1.5 text-sm font-semibold"><span className="size-2 shrink-0 rounded-full" style={{ background: sala.cor }} />{sala.nome}</span>
+                    <span className={cn("relative block text-xs", marcada ? "opacity-80" : "text-muted-foreground")}>{jaAberta ? "já tem uma aberta" : faixaTexto(sala)}</span>
                   </motion.button>
                 )
               })}

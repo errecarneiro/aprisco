@@ -2,8 +2,8 @@ import { useState } from "react"
 import { AnimatePresence, motion } from "motion/react"
 import { Baby, LogOut, QrCode, ScanLine, ShieldCheck, Smartphone } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { useApp, useJanelas } from "@/lib/store"
-import { FAIXA_ETARIA, fmtHora, primeiroNome, SALAS, type Sala } from "@/lib/format"
+import { useApp, useJanelas, useSalasAtivas } from "@/lib/store"
+import { faixaTexto, fmtHora, primeiroNome } from "@/lib/format"
 import { mola } from "@/lib/motion"
 import { cn } from "@/lib/utils"
 import { AlertaAlergia, AvatarCrianca, CabecalhoPagina, Cascata, ItemCascata, NumeroAnimado, Vazio } from "@/components/comum"
@@ -12,13 +12,15 @@ import { PainelCelebracoes } from "@/components/Celebracoes"
 export default function Checkin() {
   const { criancas, checkins } = useApp()
   const { abrirCheckin, abrirSaida, abrirFicha } = useJanelas()
-  const [sala, setSala] = useState<Sala | "Todas">("Todas")
+  const salas = useSalasAtivas()
+  const [sala, setSala] = useState<string>("Todas")
+  const nomeSala = salas.find((x) => x.id === sala)?.nome
 
   // Só mostra check-ins cuja criança já foi carregada (os dados chegam em paralelo)
   const ids = new Set(criancas.map((c) => c.id))
   const comCrianca = checkins.filter((k) => ids.has(k.criancaId))
   const ativos = comCrianca.filter((k) => !k.saida).sort((a, b) => b.entrada.localeCompare(a.entrada))
-  const visiveis = sala === "Todas" ? ativos : ativos.filter((k) => k.sala === sala)
+  const visiveis = sala === "Todas" ? ativos : ativos.filter((k) => k.salaId === sala)
   const saidas = comCrianca.filter((k) => k.saida).sort((a, b) => b.saida!.localeCompare(a.saida!)).slice(0, 6)
   const crianca = (id: string) => criancas.find((c) => c.id === id)!
 
@@ -38,16 +40,25 @@ export default function Checkin() {
       <PainelCelebracoes />
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        {SALAS.map((s) => {
-          const n = ativos.filter((k) => k.sala === s).length
-          const ativo = sala === s
+        {salas.map((s) => {
+          const n = ativos.filter((k) => k.salaId === s.id).length
+          const ativo = sala === s.id
+          const lotacao = s.capacidade ? Math.min(1, n / s.capacidade) : 0
           return (
-            <motion.button key={s} whileTap={{ scale: 0.97 }} onClick={() => setSala(ativo ? "Todas" : s)} className={cn("relative overflow-clip rounded-3xl border p-4 text-left transition-colors", ativo ? "border-primary text-primary-foreground" : "bg-card hover:border-primary/40")}>
+            <motion.button key={s.id} whileTap={{ scale: 0.97 }} onClick={() => setSala(ativo ? "Todas" : s.id)} className={cn("relative overflow-clip rounded-3xl border p-4 text-left transition-colors", ativo ? "border-primary text-primary-foreground" : "bg-card hover:border-primary/40")}>
               {ativo && <motion.span layoutId="sala-ativa" transition={mola} className="absolute inset-0 bg-primary" />}
               <div className="relative">
-                <div className="text-sm font-semibold">{s}</div>
-                <div className={cn("text-xs", ativo ? "opacity-80" : "text-muted-foreground")}>{FAIXA_ETARIA[s]}</div>
-                <div className="mt-3 font-display text-3xl font-extrabold"><NumeroAnimado valor={n} /></div>
+                <div className="flex items-center gap-1.5 text-sm font-semibold"><span className="size-2.5 shrink-0 rounded-full ring-2 ring-white/40" style={{ background: s.cor }} /><span className="truncate">{s.nome}</span></div>
+                <div className={cn("text-xs", ativo ? "opacity-80" : "text-muted-foreground")}>{faixaTexto(s)}</div>
+                <div className="mt-3 flex items-baseline gap-1 font-display text-3xl font-extrabold">
+                  <NumeroAnimado valor={n} />
+                  {s.capacidade && <span className={cn("text-sm font-semibold", ativo ? "opacity-80" : "text-muted-foreground")}>/ {s.capacidade}</span>}
+                </div>
+                {s.capacidade && (
+                  <div className={cn("mt-2 h-1.5 overflow-hidden rounded-full", ativo ? "bg-white/25" : "bg-muted")}>
+                    <motion.div className={cn("h-full rounded-full", lotacao >= 1 ? "bg-destructive" : lotacao >= 0.8 ? "bg-warning" : ativo ? "bg-white" : "bg-success")} initial={{ width: 0 }} animate={{ width: `${lotacao * 100}%` }} transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }} />
+                  </div>
+                )}
               </div>
             </motion.button>
           )
@@ -57,7 +68,7 @@ export default function Checkin() {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <section className="rounded-3xl border bg-card p-3 shadow-sm md:p-4">
           <div className="flex items-center justify-between px-2 pb-2 pt-1">
-            <h2 className="text-lg font-bold">{sala === "Todas" ? "Todas as salas" : sala}</h2>
+            <h2 className="text-lg font-bold">{sala === "Todas" ? "Todas as salas" : nomeSala}</h2>
             {sala !== "Todas" && <Button size="sm" variant="ghost" className="rounded-xl" onClick={() => setSala("Todas")}>Ver todas</Button>}
           </div>
           <motion.ul layout className="flex flex-col">

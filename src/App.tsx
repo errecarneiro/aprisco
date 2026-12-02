@@ -13,6 +13,7 @@ import Financeiro from "@/pages/Financeiro"
 import Pais from "@/pages/Pais"
 import Acessos from "@/pages/Equipe"
 import Igrejas from "@/pages/Igrejas"
+import Configuracoes from "@/pages/Configuracoes"
 import Entrar, { DefinirSenha, EscolherIgreja, SemAcesso } from "@/pages/Entrar"
 
 const EQUIPE: Papel[] = ["desenvolvedor", "admin", "equipe"]
@@ -57,6 +58,7 @@ function Rotas() {
         <Route path="agenda" element={<Agenda />} />
         <Route path="financeiro" element={<Permitir papeis={ADMIN}><Financeiro /></Permitir>} />
         <Route path="acessos" element={<Permitir papeis={ADMIN}><Acessos /></Permitir>} />
+        <Route path="configuracoes" element={<Permitir papeis={ADMIN}><Configuracoes /></Permitir>} />
         <Route path="igrejas" element={<Permitir papeis={["desenvolvedor"]}><Igrejas /></Permitir>} />
         <Route path="pais" element={<Pais />} />
         <Route path="*" element={<Navigate to="/" replace />} />

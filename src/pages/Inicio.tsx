@@ -3,8 +3,9 @@ import { Link } from "react-router-dom"
 import { motion } from "motion/react"
 import { ArrowRight, Baby, Cake, CalendarDays, LogOut, QrCode, TriangleAlert, Users, Wallet } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { useAdmin, useApp, useJanelas } from "@/lib/store"
-import { addDias, brl, DIAS, FAIXA_ETARIA, hoje, idade, isoData, MESES, MESES_LONGOS, parseData, primeiroNome, SALAS, saudacao } from "@/lib/format"
+import { useAdmin, useApp, useJanelas, useSalasAtivas } from "@/lib/store"
+import { addDias, brl, DIAS, hoje, idade, isoData, MESES, MESES_LONGOS, parseData, primeiroNome, saudacao } from "@/lib/format"
+import { faixaTexto } from "@/lib/format"
 import { mola } from "@/lib/motion"
 import { AvatarCrianca, Cascata, ItemCascata, NumeroAnimado } from "@/components/comum"
 import { cn } from "@/lib/utils"
@@ -12,6 +13,7 @@ import { cn } from "@/lib/utils"
 export default function Inicio() {
   const { criancas, checkins, eventos, lancamentos } = useApp()
   const { abrirCheckin, abrirSaida, abrirFicha } = useJanelas()
+  const salas = useSalasAtivas()
   const admin = useAdmin()
   const nome = useApp((s) => s.perfil?.nome)
   const h = hoje()
@@ -101,14 +103,14 @@ export default function Inicio() {
             <Button asChild variant="ghost" size="sm" className="rounded-xl"><Link to="/checkin">Check-in <ArrowRight /></Link></Button>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
-            {SALAS.map((s, i) => {
-              const daSala = ativos.filter((k) => k.sala === s)
+            {salas.map((s, i) => {
+              const daSala = ativos.filter((k) => k.salaId === s.id)
               return (
-                <motion.div key={s} initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} transition={{ ...mola, delay: 0.15 + i * 0.05 }} className="rounded-2xl bg-muted/60 p-4">
+                <motion.div key={s.id} initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} transition={{ ...mola, delay: 0.15 + i * 0.05 }} className="rounded-2xl bg-muted/60 p-4">
                   <div className="flex items-baseline justify-between">
                     <div>
-                      <div className="font-semibold">{s}</div>
-                      <div className="text-xs text-muted-foreground">{FAIXA_ETARIA[s]}</div>
+                      <div className="flex items-center gap-1.5 font-semibold"><span className="size-2.5 rounded-full" style={{ background: s.cor }} />{s.nome}</div>
+                      <div className="text-xs text-muted-foreground">{faixaTexto(s)}{s.capacidade ? ` · ${daSala.length} de ${s.capacidade}` : ""}</div>
                     </div>
                     <div className="font-display text-3xl font-extrabold tabular"><NumeroAnimado valor={daSala.length} /></div>
                   </div>

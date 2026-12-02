@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type ComponentProps, type ReactNode } fro
 import { AnimatePresence, motion, useAnimationControls } from "motion/react"
 import { toast } from "sonner"
 import {
-  Check, ClipboardList, HandHeart, History, KeyRound, Loader2, Pencil, Phone, ScanLine, Search, Send, ShieldAlert,
+  ArrowLeftRight, Check, ClipboardList, HandHeart, History, KeyRound, Loader2, Pencil, Phone, ScanLine, Search, Send, ShieldAlert,
   ShieldCheck, ShieldX, Trash2, TriangleAlert, UserPlus, X,
 } from "lucide-react"
 import { mensagemErro } from "@/lib/supabase"
@@ -12,11 +12,11 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { useApp, useJanelas } from "@/lib/store"
-import { fmtData, fmtDiaIso, fmtHora, hoje, idade, isoData, primeiroNome, salaPorIdade, soDigitos } from "@/lib/format"
+import { useApp, useJanelas, useSalasAtivas } from "@/lib/store"
+import { faixaTexto, fmtData, fmtDiaIso, fmtHora, hoje, idadeTexto, isoData, primeiroNome, salaDaCrianca, soDigitos } from "@/lib/format"
 import { mola } from "@/lib/motion"
 import { cn } from "@/lib/utils"
-import { ROTULO_OCORRENCIA, type Checkin, type Crianca, type Ocorrencia, type Responsavel, type TipoOcorrencia } from "@/lib/types"
+import { ROTULO_OCORRENCIA, type Checkin, type Crianca, type Ocorrencia, type Responsavel, type Sala, type TipoOcorrencia } from "@/lib/types"
 import { AlertaAlergia, AvatarCrianca, EtiquetaSeguranca, Foto, TrocarFoto } from "@/components/comum"
 import { JanelaConvite } from "@/components/Convite"
 import { LeitorQR } from "@/components/LeitorQR"
@@ -66,10 +66,36 @@ function JanelaCheckin() {
   const [feito, setFeito] = useState<Checkin | null>(null)
   const [ocupado, setOcupado] = useState<string | null>(null)
   const [obs, setObs] = useState("")
+  const [escolher, setEscolher] = useState<Crianca | null>(null)
+  const salas = useSalasAtivas()
 
-  useEffect(() => { if (aberta) { setBusca(""); setFeito(null); setOcupado(null); setFamilia(null); setObs("") } }, [aberta])
+  useEffect(() => { if (aberta) { setBusca(""); setFeito(null); setOcupado(null); setFamilia(null); setObs(""); setEscolher(null) } }, [aberta])
 
-  const salasAbertas = useMemo(() => new Set(celebracoes.filter((c) => !c.fechadaEm).map((c) => c.sala)), [celebracoes])
+  const salasAbertas = useMemo(() => new Set(celebracoes.filter((c) => !c.fechadaEm).map((c) => c.salaId)), [celebracoes])
+  const ocupacao = useMemo(() => {
+    const m = new Map<string, number>()
+    for (const k of checkins) if (!k.saida && k.salaId) m.set(k.salaId, (m.get(k.salaId) ?? 0) + 1)
+    return m
+  }, [checkins])
+  const lotada = (s: Sala) => !!s.capacidade && (ocupacao.get(s.id) ?? 0) >= s.capacidade
+
+  const entrar = async (c: Crianca, salaId?: string) => {
+    setOcupado(c.id)
+    try {
+      const k = await fazerCheckin(c.id, "", salaId)
+      setFeito(k)
+      setEscolher(null)
+      setObs(k.observacao)
+      toast.success(`${primeiroNome(c.nome)} está na sala ${k.sala}`)
+    } catch (e) {
+      toast.error(mensagemErro(e))
+      // sala lotada ou sem sala para a idade: oferece as outras salas
+      const codigo = (e as { code?: string }).code
+      if (codigo === "P0003" || codigo === "P0004") setEscolher(c)
+    } finally {
+      setOcupado(null)
+    }
+  }
   const dentro = useMemo(() => new Set(checkins.filter((k) => !k.saida).map((k) => k.criancaId)), [checkins])
   const fam = useMemo(() => (familia ? familiaDe(criancas, familia) : null), [familia, criancas])
   const lista = useMemo(() => {
@@ -94,7 +120,43 @@ function JanelaCheckin() {
     <Dialog open={aberta} onOpenChange={abrir}>
       <DialogContent className={conteudo}>
         <AnimatePresence mode="wait" initial={false}>
-          {!feito ? (
+          {escolher && !feito ? (
+            <motion.div key="sala" initial={{ opacity: 0, x: 16 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 16 }} className="flex flex-col gap-4">
+              <DialogHeader>
+                <DialogTitle className="font-display text-xl">Em qual sala {primeiroNome(escolher.nome)} vai ficar?</DialogTitle>
+                <DialogDescription>
+                  {idadeTexto(escolher.nascimento)}.{" "}
+                  {salaDaCrianca(escolher, salas) ? `Pela idade, seria ${salaDaCrianca(escolher, salas)!.nome}.` : "Nenhuma sala cobre essa idade; escolha uma."}
+                </DialogDescription>
+              </DialogHeader>
+              <div className="grid grid-cols-2 gap-2">
+                {salas.map((s, i) => {
+                  const n = ocupacao.get(s.id) ?? 0
+                  const cheia = lotada(s)
+                  return (
+                    <motion.button
+                      key={s.id}
+                      initial={{ opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0, transition: { delay: i * 0.04 } }}
+                      whileTap={{ scale: 0.97 }}
+                      disabled={!!ocupado}
+                      onClick={() => void entrar(escolher, s.id)}
+                      className={cn("flex flex-col gap-1 rounded-2xl border p-3 text-left transition-colors hover:border-primary/50", salaDaCrianca(escolher, salas)?.id === s.id && "border-primary ring-2 ring-primary/15")}
+                    >
+                      <span className="flex items-center gap-1.5 text-sm font-semibold"><span className="size-2.5 shrink-0 rounded-full" style={{ background: s.cor }} />{s.nome}</span>
+                      <span className="text-xs text-muted-foreground">{faixaTexto(s)}</span>
+                      <span className={cn("text-xs font-semibold", cheia ? "text-destructive" : "text-muted-foreground")}>
+                        {n}{s.capacidade ? ` de ${s.capacidade}` : ""} na sala{cheia ? " · lotada" : ""}
+                      </span>
+                      {ocupado === escolher.id && <Loader2 className="size-4 animate-spin text-primary" />}
+                    </motion.button>
+                  )
+                })}
+              </div>
+              {salas.length === 0 && <p className="text-sm text-muted-foreground">Esta igreja ainda não tem salas. O administrador cria em Configurações.</p>}
+              <Button variant="outline" className="rounded-xl" onClick={() => setEscolher(null)}>Voltar</Button>
+            </motion.div>
+          ) : !feito ? (
             <motion.div key="busca" initial={{ opacity: 0, x: -16 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -16 }} className="flex flex-col gap-4">
               <DialogHeader>
                 <DialogTitle className="font-display text-xl">Quem está chegando?</DialogTitle>
@@ -130,47 +192,46 @@ function JanelaCheckin() {
               <div className="-mx-2 flex max-h-[46dvh] flex-col overflow-y-auto">
                 <AnimatePresence initial={false}>
                   {lista.map((c, i) => {
-                    const sala = salaPorIdade(idade(c.nascimento))
+                    const sala = salaDaCrianca(c, salas)
                     const jaDentro = dentro.has(c.id)
                     return (
-                      <motion.button
+                      <motion.div
                         layout
                         key={c.id}
                         initial={{ opacity: 0, y: 8 }}
                         animate={{ opacity: 1, y: 0, transition: { delay: Math.min(i * 0.03, 0.3) } }}
                         exit={{ opacity: 0, scale: 0.96 }}
-                        whileTap={{ scale: 0.98 }}
-                        disabled={!!ocupado || jaDentro}
-                        onClick={async () => {
-                          setOcupado(c.id)
-                          try {
-                            const k = await fazerCheckin(c.id)
-                            setFeito(k)
-                            setObs(k.observacao)
-                            toast.success(`${primeiroNome(c.nome)} está no ${k.sala}`)
-                          } catch (e) {
-                            toast.error(mensagemErro(e))
-                          } finally {
-                            setOcupado(null)
-                          }
-                        }}
-                        className="flex items-center gap-3 rounded-2xl px-2 py-2.5 text-left transition-colors hover:bg-accent disabled:opacity-60"
+                        className="flex items-center gap-1 rounded-2xl transition-colors hover:bg-accent"
                       >
-                        <AvatarCrianca crianca={c} />
-                        <div className="min-w-0 flex-1">
-                          <div className="truncate font-semibold">{c.nome}</div>
-                          <div className="flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
-                            <span>{idade(c.nascimento)} anos → {sala}</span>
-                            {jaDentro ? (
-                              <span className="text-xs font-semibold text-success">já está na sala</span>
-                            ) : salasAbertas.size > 0 && !salasAbertas.has(sala) && (
-                              <span className="text-xs font-semibold text-warning">sala sem celebração aberta</span>
-                            )}
+                        <motion.button
+                          whileTap={{ scale: 0.98 }}
+                          disabled={!!ocupado || jaDentro}
+                          onClick={() => (sala ? void entrar(c) : setEscolher(c))}
+                          className="flex min-w-0 flex-1 items-center gap-3 px-2 py-2.5 text-left disabled:opacity-60"
+                        >
+                          <AvatarCrianca crianca={c} />
+                          <div className="min-w-0 flex-1">
+                            <div className="truncate font-semibold">{c.nome}</div>
+                            <div className="flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
+                              <span>{idadeTexto(c.nascimento)} → {sala ? sala.nome : <b className="text-warning">escolher sala</b>}</span>
+                              {jaDentro ? (
+                                <span className="text-xs font-semibold text-success">já está na sala</span>
+                              ) : sala && lotada(sala) ? (
+                                <span className="text-xs font-semibold text-destructive">sala lotada</span>
+                              ) : sala && salasAbertas.size > 0 && !salasAbertas.has(sala.id) && (
+                                <span className="text-xs font-semibold text-warning">sala sem celebração aberta</span>
+                              )}
+                            </div>
+                            <div className="mt-1 flex flex-wrap gap-1"><AlertaAlergia crianca={c} compacto /></div>
                           </div>
-                          <div className="mt-1 flex flex-wrap gap-1"><AlertaAlergia crianca={c} compacto /></div>
-                        </div>
-                        {ocupado === c.id && <Loader2 className="size-5 animate-spin text-primary" />}
-                      </motion.button>
+                          {ocupado === c.id && <Loader2 className="size-5 animate-spin text-primary" />}
+                        </motion.button>
+                        {!jaDentro && (
+                          <Button size="icon" variant="ghost" className="mr-1 size-9 shrink-0 rounded-xl text-muted-foreground" aria-label="Escolher outra sala" title="Escolher outra sala" disabled={!!ocupado} onClick={() => setEscolher(c)}>
+                            <ArrowLeftRight />
+                          </Button>
+                        )}
+                      </motion.div>
                     )
                   })}
                 </AnimatePresence>
@@ -453,6 +514,7 @@ function JanelaNovaCrianca() {
                 alergias: g("alergias"),
                 diagnostico: g("diagnostico"),
                 observacoes: g("observacoes"),
+                salaId: null,
                 responsaveis: [{ nome: g("responsavel"), parentesco, telefone: g("telefone"), email: g("email") || null }],
               })
               abrir(false)
@@ -749,6 +811,8 @@ function JanelaFicha() {
   const { criancas, checkins, fazerCheckin, historicoCrianca, removerOcorrencia, sessao, papel } = useApp()
   const c = criancas.find((x) => x.id === id)
   const ativo = c && checkins.find((k) => k.criancaId === c.id && !k.saida)
+  const salasFicha = useSalasAtivas()
+  const salaFicha = c ? salaDaCrianca(c, salasFicha) : null
   const [aba, setAba] = useState<Aba>("ficha")
   const [editando, setEditando] = useState(false)
   const [hist, setHist] = useState<{ checkins: Checkin[]; ocorrencias: Ocorrencia[] } | null>(null)
@@ -783,7 +847,7 @@ function JanelaFicha() {
               <DialogHeader className="min-w-0 text-left">
                 <DialogTitle className="font-display text-xl">{c.nome}</DialogTitle>
                 <DialogDescription>
-                  {idade(c.nascimento)} anos · nasceu em {fmtData(c.nascimento)}{c.genero && ` · ${c.genero}`} · {salaPorIdade(idade(c.nascimento))}
+                  {idadeTexto(c.nascimento)} · nasceu em {fmtData(c.nascimento)}{c.genero && ` · ${c.genero}`} · {salaFicha ? salaFicha.nome : "sem sala"}{c.salaId && salaFicha?.id === c.salaId ? " (fixa)" : ""}
                 </DialogDescription>
               </DialogHeader>
             </div>
@@ -911,6 +975,8 @@ function JanelaFicha() {
 function EditarCrianca({ crianca: c, aoTerminar }: { crianca: Crianca; aoTerminar: () => void }) {
   const salvarCrianca = useApp((s) => s.salvarCrianca)
   const [genero, setGenero] = useState<Crianca["genero"]>(c.genero)
+  const [salaFixa, setSalaFixa] = useState(c.salaId ?? "auto")
+  const salas = useSalasAtivas()
   const [salvando, setSalvando] = useState(false)
   return (
     <form
@@ -921,7 +987,7 @@ function EditarCrianca({ crianca: c, aoTerminar }: { crianca: Crianca; aoTermina
         const g = (k: string) => String(f.get(k) ?? "").trim()
         setSalvando(true)
         try {
-          await salvarCrianca(c.id, { nome: g("ed-nome"), nascimento: g("ed-nascimento"), genero, alergias: g("ed-alergias"), diagnostico: g("ed-diagnostico"), observacoes: g("ed-observacoes") })
+          await salvarCrianca(c.id, { nome: g("ed-nome"), nascimento: g("ed-nascimento"), genero, alergias: g("ed-alergias"), diagnostico: g("ed-diagnostico"), observacoes: g("ed-observacoes"), salaId: salaFixa === "auto" ? null : salaFixa })
           toast.success("Ficha atualizada")
           aoTerminar()
         } catch (err) {
@@ -939,6 +1005,17 @@ function EditarCrianca({ crianca: c, aoTerminar }: { crianca: Crianca; aoTermina
       <div className="grid gap-4 sm:grid-cols-2">
         <Campo id="ed-alergias" rotulo="Alergias" defaultValue={c.alergias} placeholder="Deixe vazio se não tiver" />
         <Campo id="ed-diagnostico" rotulo="Diagnóstico" defaultValue={c.diagnostico} placeholder="Ex.: autismo, TDAH" />
+      </div>
+      <div className="grid gap-1.5">
+        <Label>Sala</Label>
+        <Select value={salaFixa} onValueChange={setSalaFixa}>
+          <SelectTrigger className="h-10 w-full rounded-xl"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="auto">Automática pela idade</SelectItem>
+            {salas.map((s) => <SelectItem key={s.id} value={s.id}>Sempre {s.nome} ({faixaTexto(s)})</SelectItem>)}
+          </SelectContent>
+        </Select>
+        <p className="text-xs text-muted-foreground">Use a sala fixa quando a criança precisa ficar numa sala diferente da idade dela.</p>
       </div>
       <div className="grid gap-1.5">
         <Label htmlFor="ed-observacoes">Cuidados e observações</Label>

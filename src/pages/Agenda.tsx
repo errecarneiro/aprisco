@@ -6,21 +6,32 @@ import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { useApp, useEquipe } from "@/lib/store"
+import { useApp, useEquipe, useIgrejaAtual } from "@/lib/store"
 import { mensagemErro } from "@/lib/supabase"
 import { DIAS, hoje, isoData, MESES, MESES_LONGOS, parseData } from "@/lib/format"
 import { mola } from "@/lib/motion"
-import { TIPOS_EVENTO, type TipoEvento } from "@/lib/types"
+import { TIPOS_EVENTO_PADRAO, type TipoEvento } from "@/lib/types"
 import { cn } from "@/lib/utils"
 import { CabecalhoPagina, NumeroAnimado } from "@/components/comum"
 import { Campo } from "@/components/janelas/Janelas"
 
-const COR_TIPO: Record<TipoEvento, string> = {
-  Culto: "bg-primary/12 text-primary",
-  Kids: "bg-success/14 text-success",
-  Ensaio: "bg-sun/25 text-sun-foreground dark:text-sun",
-  Reunião: "bg-chart-5/15 text-chart-5",
-  Retiro: "bg-chart-4/14 text-chart-4",
+const CORES_TIPO = [
+  "bg-primary/12 text-primary",
+  "bg-success/14 text-success",
+  "bg-sun/25 text-sun-foreground dark:text-sun",
+  "bg-chart-5/15 text-chart-5",
+  "bg-chart-4/14 text-chart-4",
+  "bg-chart-2/15 text-chart-2",
+  "bg-destructive/10 text-destructive",
+]
+/** Tipos de evento configurados pela igreja (com o padrão como reserva) */
+function useTiposEvento() {
+  const igreja = useIgrejaAtual()
+  return igreja?.tipos_evento?.length ? igreja.tipos_evento : TIPOS_EVENTO_PADRAO
+}
+const corDoTipo = (tipos: string[], t: string) => {
+  const i = tipos.indexOf(t)
+  return CORES_TIPO[(i < 0 ? [...t].reduce((n, ch) => n + ch.charCodeAt(0), 0) : i) % CORES_TIPO.length]
 }
 
 export default function Agenda() {
@@ -28,6 +39,7 @@ export default function Agenda() {
   const equipe = useEquipe()
   const [novo, setNovo] = useState(false)
   const [tipo, setTipo] = useState<TipoEvento | "Todos">("Todos")
+  const tipos = useTiposEvento()
   const h = hoje()
 
   const grupos = useMemo(() => {
@@ -48,7 +60,7 @@ export default function Agenda() {
       <CabecalhoPagina titulo="Agenda" descricao="Cultos, ensaios e eventos da igreja" acoes={equipe && <Button onClick={() => setNovo(true)} className="h-11 rounded-2xl px-5"><CalendarPlus /> Novo evento</Button>} />
 
       <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
-        {(["Todos", ...TIPOS_EVENTO] as const).map((t) => (
+        {["Todos", ...tipos].map((t) => (
           <button key={t} onClick={() => setTipo(t)} className={cn("relative shrink-0 rounded-full px-4 py-2 text-sm font-semibold transition-colors", tipo === t ? "text-primary-foreground" : "bg-card text-muted-foreground ring-1 ring-border hover:text-foreground")}>
             {tipo === t && <motion.span layoutId="filtro-tipo" transition={mola} className="absolute inset-0 rounded-full bg-primary" />}
             <span className="relative">{t}</span>
@@ -75,7 +87,7 @@ export default function Agenda() {
                       </div>
                       <motion.div whileHover={{ y: -2 }} transition={mola} className="min-w-0 flex-1 rounded-3xl border bg-card p-4 shadow-sm">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-semibold", COR_TIPO[e.tipo])}>{e.tipo}</span>
+                          <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-semibold", corDoTipo(tipos, e.tipo))}>{e.tipo}</span>
                           <span className="text-xs text-muted-foreground">{dias === 0 ? "hoje" : dias === 1 ? "amanhã" : `em ${dias} dias`}</span>
                         </div>
                         <h3 className="mt-1.5 text-lg font-bold">{e.titulo}</h3>
@@ -121,7 +133,8 @@ export default function Agenda() {
 
 function NovoEvento({ aberto, setAberto }: { aberto: boolean; setAberto: (v: boolean) => void }) {
   const addEvento = useApp((s) => s.addEvento)
-  const [tipo, setTipo] = useState<TipoEvento>("Culto")
+  const tipos = useTiposEvento()
+  const [tipo, setTipo] = useState<TipoEvento>(tipos[0])
   return (
     <Dialog open={aberto} onOpenChange={setAberto}>
       <DialogContent className="max-h-[92dvh] overflow-y-auto rounded-3xl sm:max-w-lg">
@@ -155,7 +168,7 @@ function NovoEvento({ aberto, setAberto }: { aberto: boolean; setAberto: (v: boo
               <Label>Tipo</Label>
               <Select value={tipo} onValueChange={(v) => setTipo(v as TipoEvento)}>
                 <SelectTrigger className="h-10 w-full rounded-xl"><SelectValue /></SelectTrigger>
-                <SelectContent>{TIPOS_EVENTO.map((t) => <SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent>
+                <SelectContent>{tipos.map((t) => <SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent>
               </Select>
             </div>
           </div>

@@ -4,14 +4,14 @@ import { Bell, CalendarDays, HeartHandshake, QrCode } from "lucide-react"
 import { QRCodeSVG } from "qrcode.react"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useApp } from "@/lib/store"
-import { DIAS, fmtHora, hoje, idade, MESES, parseData, primeiroNome, salaPorIdade } from "@/lib/format"
+import { DIAS, fmtHora, hoje, idadeTexto, MESES, parseData, primeiroNome, salaDaCrianca } from "@/lib/format"
 import { mola } from "@/lib/motion"
 import { AvatarCrianca, CabecalhoPagina, EtiquetaSeguranca, SeloExemplo } from "@/components/comum"
 import { qrFamilia } from "@/components/LeitorQR"
 import { ItemOcorrencia } from "@/components/janelas/Janelas"
 
 export default function Pais() {
-  const { criancas, checkins, eventos, perfil, papel, sessao, ocorrencias } = useApp()
+  const { criancas, checkins, eventos, perfil, papel, sessao, ocorrencias, salas } = useApp()
   const [qrGrande, setQrGrande] = useState(false)
   const ehResponsavel = papel === "responsavel"
   const nomes = useMemo(() => [...new Set(criancas.flatMap((c) => c.responsaveis.map((r) => r.nome)))].sort(), [criancas])
@@ -102,7 +102,7 @@ export default function Pais() {
                     <AvatarCrianca crianca={c} />
                     <div className="min-w-0 flex-1">
                       <div className="font-semibold">{primeiroNome(c.nome)}</div>
-                      <div className="text-xs text-muted-foreground">{idade(c.nascimento)} anos · {salaPorIdade(idade(c.nascimento))}</div>
+                      <div className="text-xs text-muted-foreground">{idadeTexto(c.nascimento)} · {salaDaCrianca(c, salas)?.nome ?? "sala a definir"}</div>
                     </div>
                     {k ? (
                       <span className="inline-flex items-center gap-1.5 rounded-full bg-success/15 px-2.5 py-1 text-xs font-semibold text-success">

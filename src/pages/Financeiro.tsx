@@ -6,11 +6,11 @@ import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { useApp } from "@/lib/store"
+import { useApp, useIgrejaAtual } from "@/lib/store"
 import { mensagemErro } from "@/lib/supabase"
 import { brl, fmtDiaMes, hoje, isoData, MESES_LONGOS } from "@/lib/format"
 import { mola } from "@/lib/motion"
-import { CATEGORIAS, type TipoLancamento } from "@/lib/types"
+import { CATEGORIAS_PADRAO, type TipoLancamento } from "@/lib/types"
 import { cn } from "@/lib/utils"
 import { CabecalhoPagina, Cascata, ItemCascata, NumeroAnimado } from "@/components/comum"
 import { Campo } from "@/components/janelas/Janelas"
@@ -147,6 +147,11 @@ function Barras({ titulo, dados, maximo, cor }: { titulo: string; dados: [string
 function NovoLancamento({ aberto, setAberto, aoSalvar }: { aberto: boolean; setAberto: (v: boolean) => void; aoSalvar: (data: string) => void }) {
   const addLancamento = useApp((s) => s.addLancamento)
   const [tipo, setTipo] = useState<TipoLancamento>("entrada")
+  const igreja = useIgrejaAtual()
+  const CATEGORIAS: Record<TipoLancamento, string[]> = {
+    entrada: igreja?.categorias_entrada?.length ? igreja.categorias_entrada : CATEGORIAS_PADRAO.entrada,
+    saida: igreja?.categorias_saida?.length ? igreja.categorias_saida : CATEGORIAS_PADRAO.saida,
+  }
   const [categoria, setCategoria] = useState(CATEGORIAS.entrada[0])
 
   return (

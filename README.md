@@ -17,6 +17,17 @@ Não existe cadastro aberto. O acesso é dado em **Acessos** (ou na ficha da cri
 
 A saída é validada no banco (`fazer_saida`): sem o código certo, a entrega não é registrada. Quando o responsável está sem o código, a equipe pode registrar uma **saída sem código** (`fazer_saida_manual`), que exige motivo e fica marcada no histórico com o nome de quem entregou.
 
+## Configurações da igreja (administrador)
+
+Em **Configurações**, cada igreja define:
+
+- **Salas**: nome, faixa de idade (em anos ou meses), capacidade, cor, local, descrição, ordem e se está ativa. No check-in a criança vai para a primeira sala ativa que cobre a idade; a equipe pode escolher outra na hora, e a ficha pode ter uma sala fixa. A tela avisa quando sobra idade sem sala.
+- **Check-in**: exigir celebração aberta, bloquear sala lotada e se a equipe pode fazer saída sem código.
+- **Agenda e caixa**: tipos de evento e categorias de entrada e saída.
+- **Igreja**: nome, cidade, telefone e endereço.
+
+Igrejas novas já nascem com Berçário, Maternal, Juniores e Pré-adolescentes, que podem ser trocadas.
+
 ## Domingo a domingo
 
 - **Celebrações**: o culto é aberto por sala (uma ou todas de uma vez) e fechado no fim. O check-in entra sozinho na celebração aberta da sala da criança.

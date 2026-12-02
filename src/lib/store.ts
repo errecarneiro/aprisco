@@ -1,20 +1,25 @@
+import { useMemo } from "react"
 import { create } from "zustand"
 import type { RealtimeChannel, Session } from "@supabase/supabase-js"
 import { supabase, tipoLinkInicial } from "./supabase"
-import { addDias, hoje, isoData, type Sala } from "./format"
+import { addDias, hoje, isoData } from "./format"
 import { CORES } from "./seed"
-import type { Celebracao, Checkin, Crianca, Evento, Igreja, Lancamento, Membro, Ocorrencia, Papel, PapelIgreja, Perfil, Responsavel, ResultadoConvite, TipoOcorrencia } from "./types"
+import type { Celebracao, Checkin, Crianca, Evento, Igreja, Lancamento, Membro, Ocorrencia, Papel, PapelIgreja, Perfil, Responsavel, ResultadoConvite, Sala, TipoOcorrencia } from "./types"
 
 type LinhaResp = { id: string; nome: string; parentesco: string; telefone: string; email: string | null; usuario_id: string | null; foto: string | null }
 type LinhaCrianca = {
   id: string; nome: string; nascimento: string; alergias: string; observacoes: string; cor: string
-  genero: Crianca["genero"]; diagnostico: string; foto: string | null; responsaveis: LinhaResp[]
+  genero: Crianca["genero"]; diagnostico: string; foto: string | null; sala_id: string | null; responsaveis: LinhaResp[]
 }
 type LinhaCheckin = {
-  id: string; crianca_id: string; codigo: string; sala: string; entrada: string; saida: string | null; retirado_por: string | null
+  id: string; crianca_id: string; codigo: string; sala: string; sala_id: string | null; entrada: string; saida: string | null; retirado_por: string | null
   celebracao_id: string | null; observacao: string; saida_manual: boolean; motivo_saida: string | null; registrado_nome: string | null; entregue_nome: string | null
 }
-type LinhaCelebracao = { id: string; titulo: string; sala: string; inicio: string; fim: string; fechada_em: string | null }
+type LinhaCelebracao = { id: string; titulo: string; sala: string; sala_id: string | null; inicio: string; fim: string; fechada_em: string | null }
+type LinhaSala = {
+  id: string; nome: string; idade_min_meses: number; idade_max_meses: number; capacidade: number | null
+  cor: string; local: string; descricao: string; ativa: boolean; ordem: number
+}
 type LinhaOcorrencia = { id: string; crianca_id: string; checkin_id: string | null; tipo: TipoOcorrencia; descricao: string; autor_nome: string | null; criado_por: string | null; criado_em: string }
 type LinhaEvento = { id: string; titulo: string; data: string; hora: string; local: string; tipo: Evento["tipo"]; vagas: number; inscritos: number }
 type LinhaLancamento = { id: string; data: string; descricao: string; categoria: string; tipo: Lancamento["tipo"]; valor: number | string }
@@ -22,24 +27,42 @@ type LinhaLancamento = { id: string; data: string; descricao: string; categoria:
 const paraResp = (r: LinhaResp): Responsavel => ({ id: r.id, nome: r.nome, parentesco: r.parentesco, telefone: r.telefone, email: r.email, usuarioId: r.usuario_id, foto: r.foto })
 const paraCrianca = (r: LinhaCrianca): Crianca => ({
   id: r.id, nome: r.nome, nascimento: r.nascimento, alergias: r.alergias, observacoes: r.observacoes, cor: r.cor,
-  genero: r.genero ?? "", diagnostico: r.diagnostico ?? "", foto: r.foto,
+  genero: r.genero ?? "", diagnostico: r.diagnostico ?? "", foto: r.foto, salaId: r.sala_id ?? null,
   responsaveis: (r.responsaveis ?? []).map(paraResp),
 })
 const paraCheckin = (r: LinhaCheckin): Checkin => ({
-  id: r.id, criancaId: r.crianca_id, codigo: r.codigo, sala: r.sala as Sala, entrada: r.entrada,
+  id: r.id, criancaId: r.crianca_id, codigo: r.codigo, sala: r.sala, salaId: r.sala_id ?? null, entrada: r.entrada,
   saida: r.saida ?? undefined, retiradoPor: r.retirado_por ?? undefined,
   celebracaoId: r.celebracao_id, observacao: r.observacao ?? "", saidaManual: !!r.saida_manual, motivoSaida: r.motivo_saida,
   registradoNome: r.registrado_nome, entregueNome: r.entregue_nome,
 })
-const paraCelebracao = (r: LinhaCelebracao): Celebracao => ({ id: r.id, titulo: r.titulo, sala: r.sala as Sala, inicio: r.inicio, fim: r.fim, fechadaEm: r.fechada_em })
+const paraCelebracao = (r: LinhaCelebracao): Celebracao => ({ id: r.id, titulo: r.titulo, sala: r.sala, salaId: r.sala_id, inicio: r.inicio, fim: r.fim, fechadaEm: r.fechada_em })
+const paraSala = (r: LinhaSala): Sala => ({
+  id: r.id, nome: r.nome, idadeMinMeses: r.idade_min_meses, idadeMaxMeses: r.idade_max_meses, capacidade: r.capacidade,
+  cor: r.cor, local: r.local, descricao: r.descricao, ativa: r.ativa, ordem: r.ordem,
+})
+const deSala = (x: Partial<Sala>) => {
+  const r: Record<string, unknown> = {}
+  if (x.nome !== undefined) r.nome = x.nome
+  if (x.idadeMinMeses !== undefined) r.idade_min_meses = x.idadeMinMeses
+  if (x.idadeMaxMeses !== undefined) r.idade_max_meses = x.idadeMaxMeses
+  if (x.capacidade !== undefined) r.capacidade = x.capacidade
+  if (x.cor !== undefined) r.cor = x.cor
+  if (x.local !== undefined) r.local = x.local
+  if (x.descricao !== undefined) r.descricao = x.descricao
+  if (x.ativa !== undefined) r.ativa = x.ativa
+  if (x.ordem !== undefined) r.ordem = x.ordem
+  return r
+}
 const paraOcorrencia = (r: LinhaOcorrencia): Ocorrencia => ({
   id: r.id, criancaId: r.crianca_id, checkinId: r.checkin_id, tipo: r.tipo, descricao: r.descricao, autor: r.autor_nome, criadoPor: r.criado_por, criadoEm: r.criado_em,
 })
 const paraEvento = ({ id, titulo, data, hora, local, tipo, vagas, inscritos }: LinhaEvento): Evento => ({ id, titulo, data, hora: hora.slice(0, 5), local, tipo, vagas, inscritos })
 const paraLancamento = ({ id, data, descricao, categoria, tipo, valor }: LinhaLancamento): Lancamento => ({ id, data, descricao, categoria, tipo, valor: Number(valor) })
 
-const SELECT_CRIANCA = "id, nome, nascimento, alergias, observacoes, cor, genero, diagnostico, foto, responsaveis(id, nome, parentesco, telefone, email, usuario_id, foto)"
+const SELECT_CRIANCA = "id, nome, nascimento, alergias, observacoes, cor, genero, diagnostico, foto, sala_id, responsaveis(id, nome, parentesco, telefone, email, usuario_id, foto)"
 const CHAVE_IGREJA = "aprisco-igreja"
+const SELECT_IGREJA = "id, nome, cidade, telefone, endereco, tipos_evento, categorias_entrada, categorias_saida, exigir_celebracao, bloquear_sala_lotada, permitir_saida_manual"
 
 function falhou(error: unknown): never {
   throw error
@@ -70,6 +93,7 @@ type Estado = {
   membros: Membro[]
   celebracoes: Celebracao[]
   ocorrencias: Ocorrencia[]
+  salas: Sala[]
   /** caminho da foto -> endereço temporário assinado */
   fotos: Record<string, string>
 
@@ -81,15 +105,19 @@ type Estado = {
 
   addCrianca: (c: Omit<Crianca, "id" | "cor" | "foto">) => Promise<Crianca>
   addResponsavel: (criancaId: string, r: Responsavel) => Promise<void>
-  fazerCheckin: (criancaId: string, observacao?: string) => Promise<Checkin>
+  fazerCheckin: (criancaId: string, observacao?: string, salaId?: string) => Promise<Checkin>
   fazerSaida: (checkinId: string, codigo: string, retiradoPor: string) => Promise<void>
   addEvento: (e: Omit<Evento, "id" | "inscritos">) => Promise<void>
   inscrever: (eventoId: string) => Promise<void>
   addLancamento: (l: Omit<Lancamento, "id">) => Promise<void>
 
-  salvarCrianca: (id: string, campos: Partial<Pick<Crianca, "nome" | "nascimento" | "alergias" | "observacoes" | "genero" | "diagnostico">>) => Promise<void>
+  salvarCrianca: (id: string, campos: Partial<Pick<Crianca, "nome" | "nascimento" | "alergias" | "observacoes" | "genero" | "diagnostico" | "salaId">>) => Promise<void>
   enviarFoto: (tipo: "c" | "r", id: string, arquivo: Blob) => Promise<void>
-  abrirCelebracoes: (d: { titulo: string; inicio: string; fim: string; salas: Sala[] }) => Promise<void>
+  abrirCelebracoes: (d: { titulo: string; inicio: string; fim: string; salas: string[] }) => Promise<void>
+  salvarIgreja: (campos: Partial<Omit<Igreja, "id">>) => Promise<void>
+  salvarSala: (sala: Partial<Sala> & { id?: string }) => Promise<void>
+  removerSala: (id: string) => Promise<void>
+  reordenarSalas: (ids: string[]) => Promise<void>
   fecharCelebracoes: (ids: string[]) => Promise<void>
   fazerSaidaManual: (checkinId: string, retiradoPor: string, motivo: string) => Promise<void>
   anotarCheckin: (checkinId: string, observacao: string) => Promise<void>
@@ -139,6 +167,13 @@ export const useApp = create<Estado>()((set, get) => {
     if (error) falhou(error)
     set({ celebracoes: (data as LinhaCelebracao[]).map(paraCelebracao) })
   }
+  async function carregarSalas() {
+    const id = get().igrejaId
+    if (!id) return
+    const { data, error } = await supabase.from("salas").select("*").eq("igreja_id", id).order("ordem").order("idade_min_meses")
+    if (error) falhou(error)
+    set({ salas: (data as LinhaSala[]).map(paraSala) })
+  }
   async function carregarOcorrencias() {
     const id = get().igrejaId
     if (!id) return
@@ -186,6 +221,7 @@ export const useApp = create<Estado>()((set, get) => {
       .on("postgres_changes", { event: "*", schema: "public", table: "eventos", filter: filtro }, () => void carregarEventos())
       .on("postgres_changes", { event: "*", schema: "public", table: "celebracoes", filter: filtro }, () => void carregarCelebracoes())
       .on("postgres_changes", { event: "*", schema: "public", table: "ocorrencias", filter: filtro }, () => void carregarOcorrencias())
+      .on("postgres_changes", { event: "*", schema: "public", table: "salas", filter: filtro }, () => void carregarSalas())
       .subscribe()
   }
 
@@ -200,7 +236,7 @@ export const useApp = create<Estado>()((set, get) => {
     if (!sessao) {
       canal?.unsubscribe()
       canal = null
-      set({ perfil: null, igrejas: [], vinculos: [], igrejaId: null, papel: null, criancas: [], checkins: [], eventos: [], lancamentos: [], membros: [], celebracoes: [], ocorrencias: [], fotos: {}, pronto: true, definirSenha: false })
+      set({ perfil: null, igrejas: [], vinculos: [], igrejaId: null, papel: null, criancas: [], checkins: [], eventos: [], lancamentos: [], membros: [], celebracoes: [], ocorrencias: [], salas: [], fotos: {}, pronto: true, definirSenha: false })
       return
     }
     // O perfil é criado por um gatilho no banco; tenta algumas vezes logo após o cadastro
@@ -212,7 +248,7 @@ export const useApp = create<Estado>()((set, get) => {
     }
     const [{ data: vinculos }, { data: igrejas }] = await Promise.all([
       supabase.from("membros").select("igreja_id, papel").eq("usuario_id", sessao.user.id),
-      supabase.from("igrejas").select("id, nome, cidade").order("nome"),
+      supabase.from("igrejas").select(SELECT_IGREJA).order("nome"),
     ])
     const lista = (igrejas ?? []) as Igreja[]
     const salva = lerIgrejaSalva()
@@ -247,6 +283,7 @@ export const useApp = create<Estado>()((set, get) => {
     membros: [],
     celebracoes: [],
     ocorrencias: [],
+    salas: [],
     fotos: {},
 
     iniciar: () => {
@@ -262,7 +299,7 @@ export const useApp = create<Estado>()((set, get) => {
 
     escolherIgreja: async (id) => {
       salvarIgreja(id)
-      set({ igrejaId: id, papel: papelNa(id), criancas: [], checkins: [], eventos: [], lancamentos: [], membros: [], celebracoes: [], ocorrencias: [] })
+      set({ igrejaId: id, papel: papelNa(id), criancas: [], checkins: [], eventos: [], lancamentos: [], membros: [], celebracoes: [], ocorrencias: [], salas: [] })
       if (id) {
         await get().carregar()
         assinarTempoReal()
@@ -288,6 +325,7 @@ export const useApp = create<Estado>()((set, get) => {
           carregarEventos(),
           carregarCelebracoes(),
           carregarOcorrencias(),
+          carregarSalas(),
         ]
         if (papel === "admin" || papel === "desenvolvedor") {
           const desde = isoData(new Date(hoje().getFullYear(), hoje().getMonth() - 11, 1))
@@ -351,7 +389,8 @@ export const useApp = create<Estado>()((set, get) => {
     },
 
     salvarCrianca: async (id, campos) => {
-      const { error } = await supabase.from("criancas").update(campos).eq("id", id)
+      const { salaId, ...resto } = campos
+      const { error } = await supabase.from("criancas").update(salaId === undefined ? resto : { ...resto, sala_id: salaId }).eq("id", id)
       if (error) falhou(error)
       await recarregarCrianca(id)
     },
@@ -372,10 +411,43 @@ export const useApp = create<Estado>()((set, get) => {
     abrirCelebracoes: async ({ titulo, inicio, fim, salas }) => {
       const igrejaId = igreja()
       const { error } = await supabase.from("celebracoes").insert(
-        salas.map((sala) => ({ igreja_id: igrejaId, titulo, sala, inicio, fim, criado_por: get().sessao?.user.id })),
+        // o nome da sala é preenchido pelo banco a partir de sala_id
+        salas.map((salaId) => ({ igreja_id: igrejaId, titulo, sala: "", sala_id: salaId, inicio, fim, criado_por: get().sessao?.user.id })),
       )
       if (error) falhou(error)
       await carregarCelebracoes()
+    },
+
+    salvarIgreja: async (campos) => {
+      const id = igreja()
+      const { data, error } = await supabase.from("igrejas").update(campos).eq("id", id).select(SELECT_IGREJA).single()
+      if (error) falhou(error)
+      set((s) => ({ igrejas: s.igrejas.map((i) => (i.id === id ? (data as Igreja) : i)) }))
+    },
+
+    salvarSala: async ({ id, ...campos }) => {
+      if (id) {
+        const { error } = await supabase.from("salas").update(deSala(campos)).eq("id", id)
+        if (error) falhou(error)
+      } else {
+        const ordem = Math.max(-1, ...get().salas.map((s) => s.ordem)) + 1
+        const { error } = await supabase.from("salas").insert({ ...deSala(campos), ordem, igreja_id: igreja() })
+        if (error) falhou(error)
+      }
+      await carregarSalas()
+    },
+
+    removerSala: async (id) => {
+      const { error } = await supabase.from("salas").delete().eq("id", id)
+      if (error) falhou(error)
+      set((s) => ({ salas: s.salas.filter((x) => x.id !== id) }))
+    },
+
+    reordenarSalas: async (ids) => {
+      set((s) => ({ salas: ids.map((id, i) => ({ ...s.salas.find((x) => x.id === id)!, ordem: i })) }))
+      const r = await Promise.all(ids.map((id, i) => supabase.from("salas").update({ ordem: i }).eq("id", id)))
+      const erro = r.find((x) => x.error)?.error
+      if (erro) { await carregarSalas(); falhou(erro) }
     },
 
     fecharCelebracoes: async (ids) => {
@@ -428,8 +500,8 @@ export const useApp = create<Estado>()((set, get) => {
       return (data as LinhaCheckin[]).map(paraCheckin)
     },
 
-    fazerCheckin: async (criancaId, observacao = "") => {
-      const { data, error } = await supabase.rpc("fazer_checkin", { p_crianca: criancaId, p_observacao: observacao })
+    fazerCheckin: async (criancaId, observacao = "", salaId) => {
+      const { data, error } = await supabase.rpc("fazer_checkin", { p_crianca: criancaId, p_observacao: observacao, p_sala: salaId ?? null })
       if (error) falhou(error)
       const k = paraCheckin(data as LinhaCheckin)
       set((s) => ({ checkins: [...s.checkins.filter((x) => x.id !== k.id), k] }))
@@ -494,7 +566,7 @@ export const useApp = create<Estado>()((set, get) => {
     },
 
     criarIgreja: async (nome, cidade) => {
-      const { data, error } = await supabase.from("igrejas").insert({ nome, cidade }).select("id, nome, cidade").single()
+      const { data, error } = await supabase.from("igrejas").insert({ nome, cidade }).select(SELECT_IGREJA).single()
       if (error) falhou(error)
       const nova = data as Igreja
       set((s) => ({ igrejas: [...s.igrejas, nova].sort((a, b) => a.nome.localeCompare(b.nome)) }))
@@ -535,6 +607,11 @@ export const useApp = create<Estado>()((set, get) => {
 export const useEquipe = () => useApp((s) => s.papel === "desenvolvedor" || s.papel === "admin" || s.papel === "equipe")
 export const useAdmin = () => useApp((s) => s.papel === "desenvolvedor" || s.papel === "admin")
 export const useIgrejaAtual = () => useApp((s) => s.igrejas.find((i) => i.id === s.igrejaId) ?? null)
+/** Salas ativas na ordem configurada */
+export function useSalasAtivas() {
+  const salas = useApp((s) => s.salas)
+  return useMemo(() => salas.filter((x) => x.ativa).sort((a, b) => a.ordem - b.ordem), [salas])
+}
 
 /** Estado das janelas (diálogos) abertas, para qualquer tela poder abrir check-in, saída, ficha etc. */
 type Janelas = {

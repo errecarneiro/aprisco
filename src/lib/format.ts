@@ -1,12 +1,4 @@
-export const SALAS = ["Berçário", "Maternal", "Juniores", "Pré-adolescentes"] as const
-export type Sala = (typeof SALAS)[number]
-
-export const FAIXA_ETARIA: Record<Sala, string> = {
-  Berçário: "0 a 2 anos",
-  Maternal: "3 a 5 anos",
-  Juniores: "6 a 8 anos",
-  "Pré-adolescentes": "9 a 12 anos",
-}
+import type { Crianca, Sala } from "./types"
 
 export const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"]
 export const MESES_LONGOS = [
@@ -44,11 +36,51 @@ export function idade(nascimento: string, ref = hoje()) {
   return a
 }
 
-export function salaPorIdade(a: number): Sala {
-  if (a <= 2) return "Berçário"
-  if (a <= 5) return "Maternal"
-  if (a <= 8) return "Juniores"
-  return "Pré-adolescentes"
+/** Idade em meses completos */
+export function idadeMeses(nascimento: string, ref = hoje()) {
+  const n = parseData(nascimento)
+  let m = (ref.getFullYear() - n.getFullYear()) * 12 + (ref.getMonth() - n.getMonth())
+  if (ref.getDate() < n.getDate()) m--
+  return Math.max(0, m)
+}
+
+/** "2 anos", "1 ano e 3 meses", "8 meses" */
+export function idadeTexto(nascimento: string) {
+  const m = idadeMeses(nascimento)
+  if (m < 24) return m < 12 ? `${m} ${m === 1 ? "mês" : "meses"}` : m === 12 ? "1 ano" : `1 ano e ${m - 12} ${m === 13 ? "mês" : "meses"}`
+  const a = Math.floor(m / 12)
+  return `${a} anos`
+}
+
+/** Limite de idade em meses -> texto (o máximo é inclusivo: 35 meses = "2 anos") */
+export function limiteIdade(meses: number, maximo: boolean): { n: number; u: "anos" | "meses" } {
+  if (maximo) {
+    if ((meses + 1) % 12 === 0 && meses >= 11) return { n: (meses + 1) / 12 - 1, u: "anos" }
+    return { n: meses, u: "meses" }
+  }
+  if (meses % 12 === 0 && meses >= 12) return { n: meses / 12, u: "anos" }
+  return { n: meses, u: "meses" }
+}
+
+export function faixaTexto(s: Pick<Sala, "idadeMinMeses" | "idadeMaxMeses">) {
+  const a = limiteIdade(s.idadeMinMeses, false)
+  const b = limiteIdade(s.idadeMaxMeses, true)
+  const plural = (x: { n: number; u: string }) => (x.n === 1 ? (x.u === "anos" ? "ano" : "mês") : x.u)
+  if (s.idadeMinMeses === 0) return `até ${b.n} ${plural(b)}`
+  if (a.u === b.u && a.n === b.n) return `${b.n} ${plural(b)}`
+  if (a.u === b.u) return `${a.n} a ${b.n} ${plural(b)}`
+  return `${a.n} ${plural(a)} a ${b.n} ${plural(b)}`
+}
+
+/** Sala em que a criança entra: a fixa, se houver; senão a primeira que cobre a idade */
+export function salaDaCrianca(c: Pick<Crianca, "nascimento" | "salaId">, salas: Sala[]): Sala | null {
+  const ativas = salas.filter((s) => s.ativa)
+  if (c.salaId) {
+    const fixa = ativas.find((s) => s.id === c.salaId)
+    if (fixa) return fixa
+  }
+  const m = idadeMeses(c.nascimento)
+  return ativas.filter((s) => m >= s.idadeMinMeses && m <= s.idadeMaxMeses).sort((a, b) => a.ordem - b.ordem || a.idadeMinMeses - b.idadeMinMeses)[0] ?? null
 }
 
 export const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })

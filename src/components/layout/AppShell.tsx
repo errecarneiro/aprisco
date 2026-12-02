@@ -1,7 +1,7 @@
 import { useState } from "react"
-import { NavLink, useLocation, useOutlet } from "react-router-dom"
+import { NavLink, useLocation, useNavigate, useOutlet } from "react-router-dom"
 import { AnimatePresence, motion } from "motion/react"
-import { ArrowLeftRight, Building2, CalendarDays, House, KeyRound, LogOut, QrCode, Smartphone, Users, Wallet, type LucideIcon } from "lucide-react"
+import { ArrowLeftRight, Building2, CalendarDays, House, KeyRound, LogOut, QrCode, Settings, Smartphone, Users, Wallet, type LucideIcon } from "lucide-react"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { cn } from "@/lib/utils"
 import { mola, pagina } from "@/lib/motion"
@@ -25,6 +25,7 @@ const NAV: ItemNav[] = [
   { to: "/financeiro", rotulo: "Financeiro", curto: "Caixa", icone: Wallet, papeis: ADMIN },
   { to: "/pais", rotulo: "Área dos pais", icone: Smartphone, papeis: EQUIPE },
   { to: "/acessos", rotulo: "Acessos", icone: KeyRound, papeis: ADMIN },
+  { to: "/configuracoes", rotulo: "Configurações", icone: Settings, papeis: ADMIN },
   { to: "/igrejas", rotulo: "Igrejas", icone: Building2, papeis: ["desenvolvedor"] },
 ]
 
@@ -55,6 +56,7 @@ function MenuUsuario({ alinhar = "end", completo }: { alinhar?: "start" | "end";
   const igreja = useIgrejaAtual()
   const nome = perfil?.nome || sessao?.user.email || ""
   const podeTrocar = igrejas.length > 1 || !!perfil?.desenvolvedor
+  const irPara = useNavigate()
   return (
     <DropdownMenu>
       <DropdownMenuTrigger className={cn("flex items-center gap-3 rounded-2xl text-left outline-none focus-visible:ring-2 focus-visible:ring-ring", completo && "w-full p-2 hover:bg-sidebar-accent")}>
@@ -77,6 +79,16 @@ function MenuUsuario({ alinhar = "end", completo }: { alinhar?: "start" | "end";
           <div className="truncate font-semibold">{igreja?.nome}</div>
           <div className="text-muted-foreground">{papel && ROTULO_PAPEL[papel]}</div>
         </div>
+        {papel && NAV.filter((n) => n.papeis.includes(papel) && ["/acessos", "/configuracoes", "/igrejas"].includes(n.to)).length > 0 && (
+          <>
+            <DropdownMenuSeparator />
+            {NAV.filter((n) => papel && n.papeis.includes(papel) && ["/acessos", "/configuracoes", "/igrejas"].includes(n.to)).map((n) => (
+              <DropdownMenuItem key={n.to} onClick={() => irPara(n.to)}>
+                <n.icone /> {n.rotulo}
+              </DropdownMenuItem>
+            ))}
+          </>
+        )}
         {podeTrocar && (
           <DropdownMenuItem onClick={() => void escolherIgreja(null)}>
             <ArrowLeftRight /> Trocar de igreja

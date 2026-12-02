@@ -25,6 +25,8 @@ export function mensagemErro(e: unknown): string {
   if (/Código não confere/i.test(msg)) return "Código não confere."
   if (/Evento lotado/i.test(msg)) return "Esse evento já está lotado."
   if (/Somente a equipe/i.test(msg) || /row-level security/i.test(msg)) return "Você não tem permissão para fazer isso."
+  if (/salas_nome_unico/i.test(msg)) return "Já existe uma sala com esse nome."
+  if (/salas_check|idade_max_meses/i.test(msg)) return "A idade final precisa ser maior que a inicial."
   if (/Failed to fetch|NetworkError/i.test(msg)) return "Sem conexão com a internet. Tente de novo."
   return msg
 }
