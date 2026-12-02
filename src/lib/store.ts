@@ -102,6 +102,8 @@ type Estado = {
   mudarPapel: (membroId: string, papel: PapelIgreja) => Promise<void>
   removerAcesso: (membroId: string) => Promise<void>
   criarIgreja: (nome: string, cidade: string) => Promise<Igreja>
+  contarIgreja: (id: string) => Promise<{ criancas: number; membros: number; eventos: number; lancamentos: number }>
+  excluirIgreja: (id: string) => Promise<void>
 }
 
 let canal: RealtimeChannel | null = null
@@ -497,6 +499,35 @@ export const useApp = create<Estado>()((set, get) => {
       const nova = data as Igreja
       set((s) => ({ igrejas: [...s.igrejas, nova].sort((a, b) => a.nome.localeCompare(b.nome)) }))
       return nova
+    },
+
+    contarIgreja: async (id) => {
+      const contar = async (tabela: string) => {
+        const { count, error } = await supabase.from(tabela).select("id", { count: "exact", head: true }).eq("igreja_id", id)
+        if (error) falhou(error)
+        return count ?? 0
+      }
+      const [criancas, membros, eventos, lancamentos] = await Promise.all(["criancas", "membros", "eventos", "lancamentos"].map(contar))
+      return { criancas, membros, eventos, lancamentos }
+    },
+
+    excluirIgreja: async (id) => {
+      // fotos primeiro: o banco apaga o resto em cascata, mas não o armazenamento
+      for (const pasta of ["c", "r"]) {
+        for (;;) {
+          const { data, error } = await supabase.storage.from("fotos").list(`${id}/${pasta}`, { limit: 100 })
+          if (error) falhou(error)
+          if (!data?.length) break
+          const { error: e2 } = await supabase.storage.from("fotos").remove(data.map((f) => `${id}/${pasta}/${f.name}`))
+          if (e2) falhou(e2)
+          if (data.length < 100) break
+        }
+      }
+      const { data, error } = await supabase.from("igrejas").delete().eq("id", id).select("id")
+      if (error) falhou(error)
+      if (!data?.length) throw new Error("Somente o desenvolvedor pode excluir uma igreja.")
+      set((s) => ({ igrejas: s.igrejas.filter((i) => i.id !== id), vinculos: s.vinculos.filter((v) => v.igreja_id !== id) }))
+      if (get().igrejaId === id) await get().escolherIgreja(null)
     },
   }
 })
