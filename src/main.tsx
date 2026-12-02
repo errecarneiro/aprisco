@@ -3,12 +3,10 @@ import { createRoot } from "react-dom/client"
 import "./index.css"
 import { Capacitor } from "@capacitor/core"
 import App from "./App"
+import { iniciarTema } from "./lib/tema"
 
-// Segue o tema claro/escuro do aparelho
-const escuro = window.matchMedia("(prefers-color-scheme: dark)")
-const aplicarTema = () => document.documentElement.classList.toggle("dark", escuro.matches)
-aplicarTema()
-escuro.addEventListener("change", aplicarTema)
+// Tema claro por padrão; quem quiser escolhe escuro ou automático no menu do perfil
+iniciarTema()
 
 // Dentro do app Android: o botão "voltar" volta uma tela; na primeira tela, fecha o app
 if (Capacitor.isNativePlatform()) {

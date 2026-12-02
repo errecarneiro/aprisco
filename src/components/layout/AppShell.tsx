@@ -1,7 +1,8 @@
 import { useState } from "react"
 import { NavLink, useLocation, useNavigate, useOutlet } from "react-router-dom"
 import { AnimatePresence, motion } from "motion/react"
-import { ArrowLeftRight, Building2, CalendarDays, House, KeyRound, LogOut, QrCode, Settings, Smartphone, Users, Wallet, type LucideIcon } from "lucide-react"
+import { ArrowLeftRight, Building2, CalendarDays, House, KeyRound, LogOut, Monitor, Moon, QrCode, Settings, Smartphone, Sun, Users, Wallet, type LucideIcon } from "lucide-react"
+import { useTema, type Tema } from "@/lib/tema"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { cn } from "@/lib/utils"
 import { mola, pagina } from "@/lib/motion"
@@ -87,11 +88,43 @@ function MenuUsuario({ alinhar = "end", completo }: { alinhar?: "start" | "end";
           </DropdownMenuItem>
         )}
         <DropdownMenuSeparator />
+        <EscolherTema />
+        <DropdownMenuSeparator />
         <DropdownMenuItem onClick={() => void sair()} className="rounded-lg text-destructive focus:text-destructive">
           <LogOut /> Sair
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
+  )
+}
+
+const TEMAS: { id: Tema; rotulo: string; icone: LucideIcon }[] = [
+  { id: "claro", rotulo: "Claro", icone: Sun },
+  { id: "escuro", rotulo: "Escuro", icone: Moon },
+  { id: "automatico", rotulo: "Auto", icone: Monitor },
+]
+
+/** Claro, escuro ou igual ao aparelho */
+function EscolherTema() {
+  const { tema, definir } = useTema()
+  return (
+    <div className="px-1 py-1">
+      <div className="px-1.5 pb-1.5 text-xs text-muted-foreground">Aparência</div>
+      <div className="grid grid-cols-3 gap-1 rounded-xl bg-muted p-1">
+        {TEMAS.map(({ id, rotulo, icone: Icone }) => (
+          <button
+            key={id}
+            type="button"
+            onClick={() => definir(id)}
+            className={cn("relative flex flex-col items-center gap-0.5 rounded-lg py-1.5 text-[11px] font-semibold transition-colors", tema === id ? "text-foreground" : "text-muted-foreground hover:text-foreground")}
+          >
+            {tema === id && <motion.span layoutId="tema-ativo" transition={mola} className="absolute inset-0 rounded-lg bg-background shadow-sm" />}
+            <Icone className="relative size-4" />
+            <span className="relative">{rotulo}</span>
+          </button>
+        ))}
+      </div>
+    </div>
   )
 }
 
