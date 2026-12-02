@@ -52,3 +52,21 @@ export function contatoDe(email: string | null | undefined, telefone?: string | 
   if (tel) return fmtTelefone(tel)
   return email ?? (telefone ? fmtTelefone(telefone) : "")
 }
+
+/**
+ * Abre o WhatsApp já na conversa com a pessoa e a mensagem escrita (só falta tocar em enviar).
+ * No app Android e no navegador do celular vai direto para o aplicativo do WhatsApp;
+ * no computador, abre o WhatsApp Web numa aba nova.
+ */
+export async function abrirWhatsApp(telefone: string | null | undefined, texto: string) {
+  const tel = telBr(telefone)
+  const numero = tel ? `55${tel}` : ""
+  const { Capacitor } = await import("@capacitor/core")
+  const celular = Capacitor.isNativePlatform() || /android|iphone|ipad|ipod/i.test(navigator.userAgent)
+  if (!celular) {
+    window.open(`https://web.whatsapp.com/send?${numero ? `phone=${numero}&` : ""}text=${encodeURIComponent(texto)}`, "_blank", "noopener")
+    return
+  }
+  // link oficial do WhatsApp: o Android/iPhone entrega direto para o aplicativo (sem página no meio)
+  window.location.href = `https://api.whatsapp.com/send?${numero ? `phone=${numero}&` : ""}text=${encodeURIComponent(texto)}`
+}

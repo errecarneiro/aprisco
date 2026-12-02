@@ -4,7 +4,11 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
+// Versão das telas = commit publicado (Vercel ou GitHub). O app Android compara com a do site para se atualizar sozinho.
+const versaoWeb = (process.env.VERCEL_GIT_COMMIT_SHA || process.env.GITHUB_SHA || 'dev').slice(0, 12)
+
 export default defineConfig({
+  define: { 'import.meta.env.VITE_VERSAO_WEB': JSON.stringify(versaoWeb) },
   plugins: [
     react(),
     tailwindcss(),

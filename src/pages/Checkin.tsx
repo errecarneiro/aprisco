@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { AnimatePresence, motion } from "motion/react"
-import { Baby, LogOut, QrCode, ScanLine, ShieldCheck, Smartphone } from "lucide-react"
+import { Baby, CloudUpload, LogOut, QrCode, ScanLine, ShieldCheck, Smartphone } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { useApp, useJanelas, useSalasAtivas } from "@/lib/store"
 import { faixaTexto, fmtHora, primeiroNome } from "@/lib/format"
@@ -95,6 +95,11 @@ export default function Checkin() {
                         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
                           <span>{k.sala} · {fmtHora(k.entrada)}</span>
                           <span className="rounded-md bg-muted px-1.5 font-mono text-xs font-semibold tracking-wider">{k.codigo}</span>
+                          {k.pendente && (
+                            <span className="inline-flex items-center gap-1 rounded-md bg-sun/15 px-1.5 text-xs font-semibold text-sun-foreground dark:text-sun" title="Feito sem internet: vai sozinho quando a internet voltar">
+                              <CloudUpload className="size-3" /> a enviar
+                            </span>
+                          )}
                           <AlertaAlergia crianca={c} compacto />
                         </div>
                       </div>

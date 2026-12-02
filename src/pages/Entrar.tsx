@@ -1,12 +1,12 @@
 import { useState, type FormEvent, type ReactNode } from "react"
 import { AnimatePresence, motion } from "motion/react"
-import { Building2, CalendarDays, Check, ChevronRight, HandHeart, KeyRound, Loader2, LogOut, MailCheck, MessageCircle, Plus, QrCode, ShieldCheck, ShieldQuestion, Sparkles } from "lucide-react"
+import { ArrowRight, Building2, CalendarDays, Check, Download, ChevronRight, HandHeart, KeyRound, Loader2, LogOut, MailCheck, MessageCircle, Plus, QrCode, ShieldCheck, ShieldQuestion, Sparkles } from "lucide-react"
 import { QRCodeSVG } from "qrcode.react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { mensagemErro, supabase, tipoLinkInicial } from "@/lib/supabase"
+import { mensagemErro, supabase, linkInicial } from "@/lib/supabase"
 import { contatoDe, ehContaWhatsapp, emailDeLogin, mascararTelefone, telBr } from "@/lib/contato"
 import { cn } from "@/lib/utils"
 import { CapturaRosto } from "@/components/CapturaRosto"
@@ -16,6 +16,8 @@ import { ROTULO_PAPEL } from "@/lib/types"
 import { NovaIgreja } from "@/pages/Igrejas"
 import { FundoVivo, LogoMarca, Luz } from "@/components/Marca"
 import { BaixarApp } from "@/components/BaixarApp"
+import { Capacitor } from "@capacitor/core"
+import { LINK_APK, SITE } from "@/lib/versaoApp"
 
 /** Moldura das telas de acesso (login, senha, escolha de igreja) */
 function CartaoFlutuante({ className, atraso = 0, children }: { className?: string; atraso?: number; children: ReactNode }) {
@@ -160,7 +162,8 @@ export default function Entrar() {
         const { error } = await supabase.auth.signInWithPassword({ email, password: senha })
         if (error) throw error
       } else {
-        const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin })
+        // sempre o endereço do Aprisco (dentro do app Android a página é local)
+        const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: SITE })
         if (error) throw error
         setAviso(`Se ${entrada} tiver acesso, vai chegar um link para criar uma nova senha.`)
       }
@@ -340,7 +343,7 @@ function PassoFoto({ fotoAtual, foto, setFoto, voltar, dados, avancar }: { fotoA
     try {
       await salvarMeuPerfil({ nome: dados.nome.trim(), telefone: dados.telefone, email: dados.email.trim(), foto: comFoto ? foto : null })
       // quem já tinha senha (link de acesso) termina aqui
-      if (perfil && !perfil.precisa_senha && tipoLinkInicial !== "recovery") {
+      if (perfil && !perfil.precisa_senha && linkInicial.tipo !== "recovery") {
         useApp.setState({ definirSenha: false })
         toast.success("Tudo pronto. Bem-vindo!")
       } else avancar()
@@ -417,6 +420,53 @@ function PassoSenha({ login, voltar, sair }: { login: string; voltar?: () => voi
         <button type="button" onClick={() => void sair()} className="text-sm font-medium text-muted-foreground hover:text-foreground">Não sou eu</button>
       )}
     </form>
+  )
+}
+
+/* ---------------- Conta criada (fim do convite) ---------------- */
+/** Última tela do primeiro acesso: mostra grande como entrar da próxima vez e, no Android, já instala o app */
+export function BoasVindas() {
+  const { perfil, sessao } = useApp()
+  const [baixou, setBaixou] = useState(false)
+  const nome = perfil?.nome?.split(" ")[0]
+  const login = contatoDe(sessao?.user.email)
+  const porNumero = ehContaWhatsapp(sessao?.user.email)
+  const android = /android/i.test(navigator.userAgent) && !Capacitor.isNativePlatform()
+  const comecar = () => useApp.setState({ boasVindas: false })
+
+  return (
+    <TelaAcesso titulo={nome ? `Tudo pronto, ${nome}!` : "Tudo pronto!"} subtitulo="Sua conta no Aprisco está criada.">
+      <div className="grid gap-4">
+        <div className="rounded-2xl bg-warm p-4 text-center">
+          <div className="text-sm text-muted-foreground">Da próxima vez, para entrar, use {porNumero ? "o seu número" : "o seu e-mail"}</div>
+          <div className="mt-1 break-all font-display text-2xl font-extrabold tracking-tight">{login}</div>
+          <div className="mt-1 text-sm text-muted-foreground">e a senha que você acabou de criar.</div>
+        </div>
+
+        {android && (
+          <div className="grid gap-3 rounded-2xl border p-4">
+            <div className="font-semibold">Coloque o Aprisco na tela do celular</div>
+            {baixou ? (
+              <ol className="grid gap-2 text-sm">
+                <li><b>1.</b> Toque no arquivo <b>aprisco.apk</b> que apareceu lá em cima (ou em Downloads).</li>
+                <li><b>2.</b> Se pedir, toque em <b>Configurações</b> e ligue <b>Permitir desta fonte</b>.</li>
+                <li><b>3.</b> Toque em <b>Instalar</b>. Pronto!</li>
+              </ol>
+            ) : (
+              <p className="text-sm text-muted-foreground">Fica como um aplicativo, abre na hora e funciona até sem internet.</p>
+            )}
+            <Button asChild size="lg" className="h-14 rounded-2xl text-lg">
+              <a href={LINK_APK} download="aprisco.apk" onClick={() => setBaixou(true)}><Download /> {baixou ? "Baixar de novo" : "Instalar o app"}</a>
+            </Button>
+          </div>
+        )}
+
+        <Button size="lg" variant={android ? "outline" : "default"} className="h-14 rounded-2xl text-lg" onClick={comecar}>
+          {android ? "Agora não, usar por aqui" : "Começar a usar"} <ArrowRight />
+        </Button>
+        {!android && !Capacitor.isNativePlatform() && <p className="text-center text-xs text-muted-foreground">O endereço é {SITE.replace("https://", "")}</p>}
+      </div>
+    </TelaAcesso>
   )
 }
 

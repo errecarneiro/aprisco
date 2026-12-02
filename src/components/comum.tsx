@@ -67,7 +67,8 @@ export function Foto({ caminho, nome, cor = "#6366f1", className }: { caminho?: 
           key={url}
           src={url}
           alt=""
-          initial={{ opacity: 0 }}
+          // guardada no aparelho (blob:) já aparece pronta; só a que vem da internet surge suave
+          initial={url.startsWith("blob:") ? false : { opacity: 0 }}
           animate={{ opacity: 1 }}
           onError={() => setFalhou(true)}
           className="absolute inset-0 size-full object-cover"

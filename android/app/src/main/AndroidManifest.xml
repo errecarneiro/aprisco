@@ -35,4 +35,6 @@
     <!-- leitura de QR e fotos -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <!-- atualizar o app por dentro dele: o Android ainda pede confirmação da pessoa em cada instalação -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 </manifest>

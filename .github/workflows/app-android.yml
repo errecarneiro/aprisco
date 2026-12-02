@@ -4,7 +4,7 @@
 #
 # Roda sozinho quando muda algo nativo (pasta android/, capacitor.config.ts, ícones)
 # e também pode ser rodado à mão: GitHub > Actions > "App Android" > Run workflow.
-# Mudanças só nas telas NÃO precisam de app novo: o app abre o site publicado.
+# Mudanças só nas telas NÃO precisam de app novo: o app baixa as telas novas sozinho (src/lib/atualizacao.ts).
 name: App Android
 
 on:

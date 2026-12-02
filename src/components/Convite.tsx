@@ -12,18 +12,13 @@ import { mensagemErro } from "@/lib/supabase"
 import { mola } from "@/lib/motion"
 import { ROTULO_PAPEL, type PapelIgreja, type ResultadoConvite } from "@/lib/types"
 import { Campo } from "@/components/janelas/Janelas"
-import { fmtTelefone, mascararTelefone, telBr } from "@/lib/contato"
+import { abrirWhatsApp, fmtTelefone, mascararTelefone, telBr } from "@/lib/contato"
+import { SITE } from "@/lib/versaoApp"
 
 export const DESCRICAO_PAPEL: Record<PapelIgreja, string> = {
   admin: "Cargo máximo da igreja: acessos, financeiro e tudo mais",
   equipe: "Dia a dia: crianças, check-in, saída e agenda",
   responsavel: "Vê só os próprios filhos e o código de retirada",
-}
-
-function linkWhatsApp(telefone: string | undefined, texto: string) {
-  const d = (telefone ?? "").replace(/\D/g, "")
-  const numero = d.length === 10 || d.length === 11 ? `55${d}` : d.length >= 12 ? d : ""
-  return `https://wa.me/${numero}?text=${encodeURIComponent(texto)}`
 }
 
 type Inicial = { nome?: string; email?: string; telefone?: string; papel?: PapelIgreja; novaSenha?: boolean }
@@ -52,13 +47,15 @@ export function JanelaConvite({ aberta, setAberta, inicial, papeis }: { aberta: 
   }, [aberta]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const primeiro = resultado?.nome.split(" ")[0] || ""
-  const comoEntrar = resultado?.login === "whatsapp" ? `o seu número de WhatsApp (${fmtTelefone(resultado.telefone)})` : "o seu e-mail"
+  const comoEntrar = resultado?.login === "whatsapp" ? `o seu número ${fmtTelefone(resultado.telefone)}` : "o seu e-mail"
+  const nomeIgreja = igreja?.nome ?? "sua igreja"
+  // Mensagem curta, em passos, com o link sozinho (o WhatsApp deixa tocável): fácil para qualquer pessoa
   const mensagem = resultado
     ? resultado.status === "nova_senha"
-      ? `Olá, ${primeiro}! Aqui está o link para criar uma nova senha no Aprisco da ${igreja?.nome ?? "igreja"}: ${resultado.link}`
+      ? `Olá, ${primeiro}! 👋\nAqui está o link para você criar uma senha nova no Aprisco (${nomeIgreja}).\n\n👉 Toque no link abaixo e escolha a nova senha:\n${resultado.link}\n\nO link só funciona uma vez e vale por pouco tempo.`
       : resultado.link
-        ? `Olá, ${primeiro}! Você recebeu acesso ao Aprisco da ${igreja?.nome ?? "igreja"} como ${ROTULO_PAPEL[papel]}. Toque no link para criar sua senha e entrar: ${resultado.link}\n\nDepois, para entrar de novo, use ${comoEntrar} e a sua senha.`
-        : `Olá, ${primeiro}! Seu acesso ao Aprisco da ${igreja?.nome ?? "igreja"} foi liberado como ${ROTULO_PAPEL[papel]}. É só entrar com ${comoEntrar} e a sua senha em ${window.location.origin}`
+        ? `Olá, ${primeiro}! 👋\nA ${nomeIgreja} liberou o seu acesso ao Aprisco, o aplicativo da igreja.\n\n1️⃣ Toque no link abaixo\n2️⃣ Confira seus dados e tire uma foto\n3️⃣ Crie a sua senha\n\n👉 ${resultado.link}\n\nDepois, para entrar, é só usar ${comoEntrar} e a sua senha.`
+        : `Olá, ${primeiro}! 👋\nSeu acesso ao Aprisco da ${nomeIgreja} foi liberado como ${ROTULO_PAPEL[papel]}.\n\nÉ só entrar com ${comoEntrar} e a sua senha:\n${SITE}`
     : ""
 
   return (
@@ -151,14 +148,14 @@ export function JanelaConvite({ aberta, setAberta, inicial, papeis }: { aberta: 
                 <DialogTitle className="font-display text-xl">{resultado.status === "nova_senha" ? "Link de nova senha" : resultado.link ? "Convite pronto" : "Acesso liberado"}</DialogTitle>
                 <DialogDescription>
                   {resultado.link
-                    ? `Mande o link para ${primeiro}. Ele vale por tempo limitado; se expirar, gere outro aqui.`
+                    ? `Mande para ${primeiro} pelo WhatsApp. O link só funciona uma vez e vale por tempo limitado; se vencer, gere outro aqui.`
                     : `${primeiro} já tem conta no Aprisco. O acesso a esta igreja já está liberado; é só avisar.`}
                 </DialogDescription>
               </DialogHeader>
               <motion.div initial={{ scale: 0.96 }} animate={{ scale: 1 }} transition={mola} className="whitespace-pre-line break-words rounded-2xl bg-warm p-4 text-sm leading-relaxed">{mensagem}</motion.div>
               <div className="grid gap-2 sm:grid-cols-2">
-                <Button asChild className="h-11 rounded-xl bg-[#1fa855] text-white hover:bg-[#1a9049]">
-                  <a href={linkWhatsApp(resultado.telefone, mensagem)} target="_blank" rel="noreferrer"><MessageCircle /> Enviar no WhatsApp</a>
+                <Button className="h-11 rounded-xl bg-[#1fa855] text-white hover:bg-[#1a9049]" onClick={() => void abrirWhatsApp(resultado.telefone, mensagem)}>
+                  <MessageCircle /> Enviar no WhatsApp
                 </Button>
                 <Button
                   variant="outline"

@@ -85,8 +85,8 @@
         // A animação completa fica para a primeira vez, na tela de entrar.
         var logado = false
         try { for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i) || ""; if (k.indexOf("sb-") === 0 && k.slice(-11) === "-auth-token") logado = true } } catch (e) {}
-        // a página de baixar o app também entra direto (quem escaneou o QR quer o download, não animação)
-        window.__aberturaRapida = logado || agora - ultima < 30 * 60 * 1000 || location.pathname.indexOf("/baixar") === 0
+        // a página de baixar o app e a do convite também entram direto (quem chega por elas quer o próximo passo, não animação)
+        window.__aberturaRapida = logado || agora - ultima < 30 * 60 * 1000 || location.pathname.indexOf("/baixar") === 0 || location.pathname.indexOf("/convite") === 0
         window.__aberturaInicio = agora
       })()
     </script>

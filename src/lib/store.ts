@@ -1,8 +1,10 @@
 import { useMemo } from "react"
 import { create } from "zustand"
 import type { RealtimeChannel, Session } from "@supabase/supabase-js"
-import { supabase, tipoLinkInicial } from "./supabase"
-import { addDias, hoje, isoData } from "./format"
+import { mensagemErro, sessaoGuardada, supabase, linkInicial } from "./supabase"
+import { addDias, hoje, isoData, salaDaCrianca } from "./format"
+import { apagarCopiasDe, ehErroDeRede, gerarCodigo, gravarFila, gravarLocal, lerFila, lerLocal, limite, novoId, type OperacaoPendente } from "./local"
+import { esquecerFoto, esquecerTodasFotos, fotoGuardada, guardarAosPoucos } from "./fotosLocal"
 import { datasDaSerie, type Ocorrencia as OcorrenciaAgenda } from "./agenda"
 import { CORES } from "./seed"
 import type { Celebracao, Checkin, Crianca, Evento, Igreja, Lancamento, Local, Membro, Ocorrencia, Papel, PapelIgreja, Perfil, Responsavel, ResultadoConvite, Sala, TipoOcorrencia } from "./types"
@@ -88,6 +90,41 @@ const SELECT_CRIANCA = "id, nome, nascimento, alergias, observacoes, cor, genero
 const CHAVE_IGREJA = "aprisco-igreja"
 const SELECT_IGREJA = "id, nome, cidade, telefone, endereco, tipos_evento, categorias_entrada, categorias_saida, exigir_celebracao, bloquear_sala_lotada, permitir_saida_manual"
 
+/** Dados de uma igreja guardados no aparelho */
+const CAMPOS_IGREJA = ["criancas", "checkins", "eventos", "lancamentos", "membros", "celebracoes", "ocorrencias", "salas", "locais"] as const
+type CopiaIgreja = { criancas: Crianca[]; checkins: Checkin[]; eventos: Evento[]; lancamentos: Lancamento[]; membros: Membro[]; celebracoes: Celebracao[]; ocorrencias: Ocorrencia[]; salas: Sala[]; locais: Local[] }
+type CopiaBase = { perfil: Perfil; vinculos: { igreja_id: string; papel: PapelIgreja }[]; igrejas: Igreja[] }
+const DADOS_VAZIOS: CopiaIgreja = { criancas: [], checkins: [], eventos: [], lancamentos: [], membros: [], celebracoes: [], ocorrencias: [], salas: [], locais: [] }
+const chaveBase = (usuario: string) => `base:${usuario}`
+const chaveIgreja = (usuario: string, igreja: string) => `igreja:${usuario}:${igreja}`
+
+/** Check-in como fica na tela enquanto não chega no servidor */
+function checkinLocal(op: Extract<OperacaoPendente, { tipo: "checkin" }>): Checkin {
+  return {
+    id: op.checkinId, criancaId: op.criancaId, codigo: op.codigo, sala: op.sala, salaId: op.salaId, entrada: op.quando, celebracaoId: null,
+    observacao: op.observacao, saidaManual: false, motivoSaida: null, registradoNome: op.registradoNome, entregueNome: null, pendente: true,
+  }
+}
+
+/** Põe por cima da lista do servidor o que foi feito aqui sem internet e ainda não foi enviado */
+function aplicarFila(lista: Checkin[], fila: OperacaoPendente[], igrejaId: string | null): Checkin[] {
+  const minhas = fila.filter((op) => op.igrejaId === igrejaId)
+  if (!minhas.length) return lista
+  const porId = new Map(lista.map((k) => [k.id, k]))
+  for (const op of minhas) {
+    const k = porId.get(op.checkinId)
+    if (op.tipo === "checkin") {
+      if (!k) porId.set(op.checkinId, checkinLocal(op))
+    } else if (k && (!k.saida || k.pendente)) {
+      porId.set(op.checkinId, {
+        ...k, saida: op.quando, retiradoPor: op.retiradoPor, saidaManual: op.tipo === "saidaManual",
+        motivoSaida: op.tipo === "saidaManual" ? op.motivo : null, pendente: true,
+      })
+    }
+  }
+  return [...porId.values()].sort((a, b) => a.entrada.localeCompare(b.entrada))
+}
+
 function falhou(error: unknown): never {
   throw error
 }
@@ -105,6 +142,8 @@ type Estado = {
   carregando: boolean
   /** a pessoa chegou por convite/recuperação e precisa criar a senha */
   definirSenha: boolean
+  /** acabou de criar a conta pelo convite: mostra a tela final (como entrar da próxima vez e instalar o app) */
+  boasVindas: boolean
   igrejas: Igreja[]
   vinculos: { igreja_id: string; papel: PapelIgreja }[]
   igrejaId: string | null
@@ -119,14 +158,24 @@ type Estado = {
   ocorrencias: Ocorrencia[]
   salas: Sala[]
   locais: Local[]
-  /** caminho da foto -> endereço temporário assinado */
+  /** caminho da foto -> endereço para mostrar (guardada no aparelho ou temporário assinado) */
   fotos: Record<string, string>
+  /** conseguiu falar com o servidor da última vez? (sem internet, o app segue com os dados guardados) */
+  online: boolean
+  /** check-ins e saídas feitos sem internet, esperando para enviar */
+  fila: OperacaoPendente[]
 
   iniciar: () => () => void
   escolherIgreja: (id: string | null) => Promise<void>
   carregar: () => Promise<void>
   sair: () => Promise<void>
   salvarSenha: (senha: string) => Promise<void>
+  /** envia o que foi feito sem internet */
+  sincronizar: () => Promise<void>
+  /** tira da fila algo que o servidor recusou (e desfaz na tela) */
+  descartarPendente: (id: string) => Promise<void>
+  /** tenta de novo o que o servidor tinha recusado */
+  reenviarPendentes: () => Promise<void>
 
   addCrianca: (c: Omit<Crianca, "id" | "cor" | "foto">) => Promise<Crianca>
   addResponsavel: (criancaId: string, r: Responsavel) => Promise<void>
@@ -167,6 +216,10 @@ type Estado = {
 }
 
 let canal: RealtimeChannel | null = null
+/** caminhos de foto sendo buscados agora (evita pedir a mesma duas vezes) */
+const fotosPedidas = new Set<string>()
+let enviando = false
+const quieto = (p: Promise<unknown>) => void p.catch(() => {})
 
 export const useApp = create<Estado>()((set, get) => {
   const igreja = () => {
@@ -181,7 +234,7 @@ export const useApp = create<Estado>()((set, get) => {
     const desde = new Date(Date.now() - 24 * 3600_000).toISOString()
     const { data, error } = await supabase.from("checkins").select("*").eq("igreja_id", id).or(`saida.is.null,saida.gte.${desde}`).order("entrada")
     if (error) falhou(error)
-    set({ checkins: (data as LinhaCheckin[]).map(paraCheckin) })
+    set((s) => ({ checkins: aplicarFila((data as LinhaCheckin[]).map(paraCheckin), s.fila, s.igrejaId) }))
   }
   async function carregarEventos() {
     const id = get().igrejaId
@@ -223,15 +276,44 @@ export const useApp = create<Estado>()((set, get) => {
     if (error) falhou(error)
     set({ ocorrencias: (data as LinhaOcorrencia[]).map(paraOcorrencia) })
   }
-  /** Gera endereços temporários para as fotos que ainda não têm */
+  /**
+   * Fotos: primeiro as guardadas no aparelho (na hora, sem internet); as que faltam
+   * (ou estão guardadas há muito tempo) vêm do servidor e ficam guardadas para a próxima vez.
+   */
   async function assinarFotos(caminhos: (string | null | undefined)[]) {
-    const faltam = [...new Set(caminhos.filter((c): c is string => !!c && !get().fotos[c]))]
+    const faltam = [...new Set(caminhos.filter((c): c is string => !!c && !get().fotos[c] && !fotosPedidas.has(c)))]
     if (!faltam.length) return
-    const { data } = await supabase.storage.from("fotos").createSignedUrls(faltam, 6 * 3600)
-    if (!data) return
-    const novas: Record<string, string> = {}
-    for (const d of data) if (d.signedUrl && d.path) novas[d.path] = d.signedUrl
-    set((s) => ({ fotos: { ...s.fotos, ...novas } }))
+    faltam.forEach((c) => fotosPedidas.add(c))
+    try {
+      const guardadas = await Promise.all(faltam.map(fotoGuardada))
+      const daqui: Record<string, string> = {}
+      const buscar: string[] = []
+      faltam.forEach((c, i) => {
+        const g = guardadas[i]
+        if (g) daqui[c] = g.url
+        if (!g || g.velha) buscar.push(c)
+      })
+      if (Object.keys(daqui).length) set((s) => ({ fotos: { ...s.fotos, ...daqui } }))
+      if (!buscar.length || navigator.onLine === false) return
+      const { data } = await supabase.storage.from("fotos").createSignedUrls(buscar, 6 * 3600)
+      if (!data) return
+      const novas: Record<string, string> = {}
+      const guardar: [string, string][] = []
+      for (const d of data) {
+        if (!d.signedUrl || !d.path) continue
+        guardar.push([d.path, d.signedUrl])
+        if (!daqui[d.path]) novas[d.path] = d.signedUrl
+      }
+      if (Object.keys(novas).length) set((s) => ({ fotos: { ...s.fotos, ...novas } }))
+      quieto(guardarAosPoucos(guardar))
+    } finally {
+      faltam.forEach((c) => fotosPedidas.delete(c))
+    }
+  }
+  /** A foto mudou: esquece a guardada e o endereço antigo */
+  function trocouFoto(caminho: string) {
+    quieto(esquecerFoto(caminho))
+    set((s) => { const f = { ...s.fotos }; delete f[caminho]; return { fotos: f } })
   }
   const caminhosDe = (cs: Crianca[]) => cs.flatMap((c) => [c.foto, ...c.responsaveis.map((r) => r.foto)])
   async function recarregarCrianca(criancaId: string) {
@@ -267,12 +349,12 @@ export const useApp = create<Estado>()((set, get) => {
     const filtro = `igreja_id=eq.${id}`
     canal = supabase
       .channel(`aprisco-${id}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "checkins", filter: filtro }, () => void carregarCheckins())
-      .on("postgres_changes", { event: "*", schema: "public", table: "eventos", filter: filtro }, () => void carregarEventos())
-      .on("postgres_changes", { event: "*", schema: "public", table: "celebracoes", filter: filtro }, () => void carregarCelebracoes())
-      .on("postgres_changes", { event: "*", schema: "public", table: "ocorrencias", filter: filtro }, () => void carregarOcorrencias())
-      .on("postgres_changes", { event: "*", schema: "public", table: "salas", filter: filtro }, () => void carregarSalas())
-      .on("postgres_changes", { event: "*", schema: "public", table: "locais", filter: filtro }, () => void carregarLocais())
+      .on("postgres_changes", { event: "*", schema: "public", table: "checkins", filter: filtro }, () => quieto(carregarCheckins()))
+      .on("postgres_changes", { event: "*", schema: "public", table: "eventos", filter: filtro }, () => quieto(carregarEventos()))
+      .on("postgres_changes", { event: "*", schema: "public", table: "celebracoes", filter: filtro }, () => quieto(carregarCelebracoes()))
+      .on("postgres_changes", { event: "*", schema: "public", table: "ocorrencias", filter: filtro }, () => quieto(carregarOcorrencias()))
+      .on("postgres_changes", { event: "*", schema: "public", table: "salas", filter: filtro }, () => quieto(carregarSalas()))
+      .on("postgres_changes", { event: "*", schema: "public", table: "locais", filter: filtro }, () => quieto(carregarLocais()))
       .subscribe()
   }
 
@@ -282,39 +364,137 @@ export const useApp = create<Estado>()((set, get) => {
     return vinculos.find((v) => v.igreja_id === id)?.papel ?? null
   }
 
+  const escolhaInicial = (lista: Igreja[]) => {
+    const salva = lerIgrejaSalva()
+    return lista.find((i) => i.id === salva)?.id ?? (lista.length === 1 ? lista[0].id : null)
+  }
+  const fotosDaTela = () => {
+    const s = get()
+    return [s.perfil?.foto, ...caminhosDe(s.criancas), ...s.membros.map((m) => m.foto)]
+  }
+
+  /**
+   * Abre na hora com o que ficou guardado no aparelho da última vez (como o Field-Neo):
+   * a tela aparece já cheia e o servidor só atualiza por baixo.
+   */
+  async function hidratar() {
+    const guardada = sessaoGuardada()
+    if (!guardada) return
+    const usuario = guardada.user.id
+    const [base, fila] = await Promise.all([lerLocal<CopiaBase>(chaveBase(usuario)), lerFila(usuario)])
+    if (get().pronto) return // o servidor respondeu antes: fica com o dele
+    if (!base?.perfil) { set({ fila }); return }
+    const igrejaId = escolhaInicial(base.igrejas)
+    const dados = igrejaId ? await lerLocal<CopiaIgreja>(chaveIgreja(usuario, igrejaId)) : undefined
+    if (get().pronto) return
+    set({
+      sessao: guardada, perfil: base.perfil, vinculos: base.vinculos, igrejas: base.igrejas, fila, igrejaId,
+      ...DADOS_VAZIOS, ...dados,
+      definirSenha: !!base.perfil.precisa_senha || base.perfil.cadastro_completo === false,
+    })
+    set((s) => ({ papel: papelNa(igrejaId), checkins: aplicarFila(s.checkins, fila, igrejaId), pronto: true }))
+    void assinarFotos(fotosDaTela())
+  }
+
+  /** Troca os dados da tela para os de outra igreja (os guardados, se houver, aparecem na hora) */
+  async function mostrarIgreja(igrejaId: string | null) {
+    const usuario = get().sessao?.user.id
+    const copia = igrejaId && usuario ? await lerLocal<CopiaIgreja>(chaveIgreja(usuario, igrejaId)) : undefined
+    set((s) => ({ igrejaId, papel: papelNa(igrejaId), ...DADOS_VAZIOS, ...copia, checkins: aplicarFila(copia?.checkins ?? [], s.fila, igrejaId) }))
+    void assinarFotos(fotosDaTela())
+  }
+
   async function aoMudarSessao(sessao: Session | null) {
-    set({ sessao })
     if (!sessao) {
       canal?.unsubscribe()
       canal = null
-      set({ perfil: null, igrejas: [], vinculos: [], igrejaId: null, papel: null, criancas: [], checkins: [], eventos: [], lancamentos: [], membros: [], celebracoes: [], ocorrencias: [], salas: [], locais: [], fotos: {}, pronto: true, definirSenha: false })
+      set({ sessao: null, perfil: null, igrejas: [], vinculos: [], igrejaId: null, papel: null, ...DADOS_VAZIOS, fotos: {}, fila: [], online: true, pronto: true, definirSenha: false })
       return
     }
-    // O perfil é criado por um gatilho no banco; tenta algumas vezes logo após o cadastro
-    let perfil: Perfil | null = null
-    for (let i = 0; i < 4 && !perfil; i++) {
-      const { data } = await supabase.from("perfis").select("id, nome, email, desenvolvedor, precisa_senha, telefone, email_contato, foto, cadastro_completo").eq("id", sessao.user.id).maybeSingle()
-      perfil = data as Perfil | null
-      if (!perfil) await new Promise((r) => setTimeout(r, 500))
+    const usuario = sessao.user.id
+    if (get().sessao?.user.id !== usuario) {
+      // outra pessoa entrou neste aparelho: nada do anterior fica na tela
+      set({ perfil: null, igrejas: [], vinculos: [], igrejaId: null, papel: null, ...DADOS_VAZIOS, fotos: {}, fila: await lerFila(usuario) })
     }
-    const [{ data: vinculos }, { data: igrejas }] = await Promise.all([
-      supabase.from("membros").select("igreja_id, papel").eq("usuario_id", sessao.user.id),
-      supabase.from("igrejas").select(SELECT_IGREJA).order("nome"),
-    ])
-    const lista = (igrejas ?? []) as Igreja[]
-    const salva = lerIgrejaSalva()
-    const igrejaId = lista.find((i) => i.id === salva)?.id ?? (lista.length === 1 ? lista[0].id : null)
+    set({ sessao })
+    let perfil: Perfil | null = null
+    let vinculos: Estado["vinculos"] = []
+    let lista: Igreja[] = []
+    try {
+      // O perfil é criado por um gatilho no banco; tenta algumas vezes logo após o cadastro
+      for (let i = 0; i < 4 && !perfil; i++) {
+        const { data, error } = await supabase.from("perfis").select("id, nome, email, desenvolvedor, precisa_senha, telefone, email_contato, foto, cadastro_completo").eq("id", usuario).maybeSingle()
+        if (error) falhou(error)
+        perfil = data as Perfil | null
+        if (!perfil) await new Promise((r) => setTimeout(r, 500))
+      }
+      const [v, ig] = await Promise.all([
+        supabase.from("membros").select("igreja_id, papel").eq("usuario_id", usuario),
+        supabase.from("igrejas").select(SELECT_IGREJA).order("nome"),
+      ])
+      if (v.error) falhou(v.error)
+      if (ig.error) falhou(ig.error)
+      vinculos = (v.data ?? []) as Estado["vinculos"]
+      lista = (ig.data ?? []) as Igreja[]
+    } catch (e) {
+      // sem internet: segue com o que está guardado (se houver)
+      // (se o servidor respondeu, mesmo com erro, a internet está funcionando)
+      set({ online: !ehErroDeRede(e), pronto: true })
+      return
+    }
+    const igrejaId = escolhaInicial(lista)
     set({
       perfil,
-      vinculos: (vinculos ?? []) as Estado["vinculos"],
+      vinculos,
       igrejas: lista,
-      definirSenha: get().definirSenha || !!perfil?.precisa_senha || perfil?.cadastro_completo === false || tipoLinkInicial === "recovery",
+      online: true,
+      definirSenha: get().definirSenha || !!perfil?.precisa_senha || perfil?.cadastro_completo === false || linkInicial.tipo === "recovery",
     })
-    set({ igrejaId, papel: papelNa(igrejaId), pronto: true })
+    if (igrejaId !== get().igrejaId) await mostrarIgreja(igrejaId)
+    set({ papel: papelNa(igrejaId), pronto: true })
+    void assinarFotos([perfil?.foto])
     if (igrejaId) {
-      await get().carregar()
+      await get().carregar().catch(() => {})
       assinarTempoReal()
     }
+    void get().sincronizar()
+  }
+
+  /** Internet voltou (ou o app voltou para a frente): envia o que ficou e atualiza */
+  async function voltouInternet() {
+    if (!get().sessao || navigator.onLine === false) return
+    await get().sincronizar()
+    if (get().online && get().perfil) return
+    const { data } = await supabase.auth.getSession()
+    if (data.session) await aoMudarSessao(data.session)
+  }
+
+  async function enfileirar(op: OperacaoPendente) {
+    const usuario = get().sessao?.user.id
+    if (!usuario) throw new Error("Faça login novamente.")
+    const fila = [...get().fila, op]
+    set((s) => ({ fila, checkins: aplicarFila(s.checkins, fila, s.igrejaId) }))
+    await gravarFila(usuario, fila)
+  }
+
+  /** Manda uma operação da fila; as três funções do banco aceitam o mesmo pedido de novo sem duplicar */
+  function enviar(op: OperacaoPendente) {
+    const sinal = limite(15000)
+    if (op.tipo === "checkin")
+      return supabase.rpc("fazer_checkin", { p_crianca: op.criancaId, p_observacao: op.observacao, p_sala: op.salaId, p_id: op.checkinId, p_codigo: op.codigo, p_quando: op.quando }).abortSignal(sinal)
+    if (op.tipo === "saida")
+      return supabase.rpc("fazer_saida", { p_checkin: op.checkinId, p_codigo: op.codigo, p_retirado_por: op.retiradoPor, p_quando: op.quando }).abortSignal(sinal)
+    return supabase.rpc("fazer_saida_manual", { p_checkin: op.checkinId, p_retirado_por: op.retiradoPor, p_motivo: op.motivo, p_quando: op.quando }).abortSignal(sinal)
+  }
+
+  /** Tenta direto no servidor; sem internet, devolve null (quem chamou guarda na fila) */
+  async function tentarAgora<T>(pedido: () => PromiseLike<{ data: unknown; error: unknown }>): Promise<T | null> {
+    if (navigator.onLine === false) { set({ online: false }); return null }
+    const { data, error } = await pedido()
+    if (!error) { if (!get().online) set({ online: true }); return data as T }
+    if (!ehErroDeRede(error)) falhou(error)
+    set({ online: false })
+    return null
   }
 
   return {
@@ -323,6 +503,7 @@ export const useApp = create<Estado>()((set, get) => {
     pronto: false,
     carregando: false,
     definirSenha: false,
+    boasVindas: false,
     igrejas: [],
     vinculos: [],
     igrejaId: null,
@@ -338,26 +519,109 @@ export const useApp = create<Estado>()((set, get) => {
     locais: [],
     fotos: {},
 
+    online: true,
+    fila: [],
+
     iniciar: () => {
-      supabase.auth.getSession().then(({ data }) => void aoMudarSessao(data.session))
+      let ativo = true
+      void (async () => {
+        await hidratar()
+        const { data, error } = await supabase.auth.getSession()
+        if (!ativo) return
+        // sem internet e com a sessão vencida: o Supabase não consegue renovar agora, mas a sessão continua guardada
+        if (!data.session && get().sessao && (error ? ehErroDeRede(error) : navigator.onLine === false)) {
+          set({ online: false })
+          return
+        }
+        await aoMudarSessao(data.session)
+      })()
       const { data } = supabase.auth.onAuthStateChange((evento, sessao) => {
         if (evento === "PASSWORD_RECOVERY") set({ definirSenha: true })
         if (evento === "INITIAL_SESSION" || evento === "TOKEN_REFRESHED" || evento === "USER_UPDATED") return
         // Não chamar o Supabase dentro do callback (evita travamento); adia um tique
         setTimeout(() => void aoMudarSessao(sessao), 0)
       })
-      return () => data.subscription.unsubscribe()
+      const aoVoltar = () => quieto(voltouInternet())
+      const aoCair = () => set({ online: false })
+      const aoMostrar = () => document.visibilityState === "visible" && (get().fila.length || !get().online) && aoVoltar()
+      window.addEventListener("online", aoVoltar)
+      window.addEventListener("offline", aoCair)
+      document.addEventListener("visibilitychange", aoMostrar)
+      // de tempos em tempos, se ficou algo para enviar ou a internet caiu
+      const relogio = window.setInterval(() => (get().fila.some((x) => !x.erro) || !get().online) && aoVoltar(), 30_000)
+      return () => {
+        ativo = false
+        data.subscription.unsubscribe()
+        window.removeEventListener("online", aoVoltar)
+        window.removeEventListener("offline", aoCair)
+        document.removeEventListener("visibilitychange", aoMostrar)
+        clearInterval(relogio)
+      }
     },
 
     escolherIgreja: async (id) => {
       salvarIgreja(id)
-      set({ igrejaId: id, papel: papelNa(id), criancas: [], checkins: [], eventos: [], lancamentos: [], membros: [], celebracoes: [], ocorrencias: [], salas: [], locais: [] })
+      await mostrarIgreja(id)
       if (id) {
-        await get().carregar()
+        await get().carregar().catch(() => {})
         assinarTempoReal()
       } else {
         canal?.unsubscribe()
       }
+    },
+
+    sincronizar: async () => {
+      const usuario = get().sessao?.user.id
+      if (!usuario || enviando || navigator.onLine === false) return
+      enviando = true
+      try {
+        for (let op = get().fila.find((x) => !x.erro); op; op = get().fila.find((x) => !x.erro)) {
+          const atual = op
+          try {
+            const { data, error } = await enviar(atual)
+            if (error) falhou(error)
+            const k = paraCheckin(data as LinhaCheckin)
+            set((s) => {
+              const fila = s.fila.filter((x) => x.id !== atual.id)
+              const checkins = atual.igrejaId === s.igrejaId ? aplicarFila([...s.checkins.filter((x) => x.id !== k.id), k], fila, s.igrejaId) : s.checkins
+              return { fila, checkins, online: true }
+            })
+          } catch (e) {
+            if (ehErroDeRede(e)) { set({ online: false }); break }
+            // o servidor recusou (ex.: a criança já tinha entrado por outro celular): fica marcado para a pessoa ver
+            set((s) => ({ online: true, fila: s.fila.map((x) => (x.id === atual.id ? { ...x, erro: mensagemErro(e) } : x)) }))
+          }
+          await gravarFila(usuario, get().fila)
+        }
+      } finally {
+        enviando = false
+      }
+    },
+
+    descartarPendente: async (id) => {
+      const usuario = get().sessao?.user.id
+      const op = get().fila.find((x) => x.id === id)
+      if (!usuario || !op) return
+      const fila = get().fila.filter((x) => x.id !== id)
+      set((s) => ({
+        fila,
+        checkins: s.checkins.flatMap((k): Checkin[] => {
+          if (k.id !== op.checkinId || !k.pendente) return [k]
+          if (op.tipo === "checkin") return []
+          return [{ ...k, saida: undefined, retiradoPor: undefined, saidaManual: false, motivoSaida: null, pendente: fila.some((x) => x.checkinId === k.id) }]
+        }),
+      }))
+      await gravarFila(usuario, fila)
+      if (get().online) quieto(carregarCheckins())
+    },
+
+    reenviarPendentes: async () => {
+      const usuario = get().sessao?.user.id
+      if (!usuario) return
+      const fila = get().fila.map((x) => ({ ...x, erro: undefined }))
+      set({ fila })
+      await gravarFila(usuario, fila)
+      await get().sincronizar()
     },
 
     carregar: async () => {
@@ -391,14 +655,25 @@ export const useApp = create<Estado>()((set, get) => {
           )
         }
         await Promise.all(tarefas)
+        if (!get().online) set({ online: true })
+      } catch (e) {
+        // sem internet: fica com o que já está na tela (guardado no aparelho)
+        if (ehErroDeRede(e)) { set({ online: false }); return }
+        throw e
       } finally {
         set({ carregando: false })
       }
     },
 
     sair: async () => {
+      const usuario = get().sessao?.user.id
       salvarIgreja(null)
-      await supabase.auth.signOut()
+      const { error } = await supabase.auth.signOut()
+      // sem internet o servidor não responde: sai pelo menos deste aparelho
+      if (error) await supabase.auth.signOut({ scope: "local" })
+      // o que ficou guardado da pessoa sai junto (a fila do que não foi enviado fica, para a próxima vez que ela entrar)
+      if (usuario) await apagarCopiasDe(usuario)
+      await esquecerTodasFotos()
     },
 
     salvarSenha: async (senha) => {
@@ -406,7 +681,7 @@ export const useApp = create<Estado>()((set, get) => {
       if (error) falhou(error)
       const id = get().sessao?.user.id
       if (id) await supabase.from("perfis").update({ precisa_senha: false }).eq("id", id)
-      set((s) => ({ definirSenha: false, perfil: s.perfil ? { ...s.perfil, precisa_senha: false } : s.perfil }))
+      set((s) => ({ definirSenha: false, boasVindas: !!linkInicial.tipo || !!s.perfil?.precisa_senha, perfil: s.perfil ? { ...s.perfil, precisa_senha: false } : s.perfil }))
       // limpa o endereço do link de convite
       window.history.replaceState(null, "", window.location.pathname)
     },
@@ -455,8 +730,7 @@ export const useApp = create<Estado>()((set, get) => {
       const tabela = tipo === "c" ? "criancas" : "responsaveis"
       const { error: e2 } = await supabase.from(tabela).update({ foto: caminho }).eq("id", id)
       if (e2) falhou(e2)
-      // a foto mudou: descarta o endereço antigo
-      set((s) => { const f = { ...s.fotos }; delete f[caminho]; return { fotos: f } })
+      trocouFoto(caminho)
       const criancaId = tipo === "c" ? id : get().criancas.find((c) => c.responsaveis.some((r) => r.id === id))?.id
       if (criancaId) await recarregarCrianca(criancaId)
     },
@@ -510,10 +784,17 @@ export const useApp = create<Estado>()((set, get) => {
     },
 
     fazerSaidaManual: async (checkinId, retiradoPor, motivo) => {
-      const { data, error } = await supabase.rpc("fazer_saida_manual", { p_checkin: checkinId, p_retirado_por: retiradoPor, p_motivo: motivo })
-      if (error) falhou(error)
-      const k = paraCheckin(data as LinhaCheckin)
-      set((s) => ({ checkins: s.checkins.map((x) => (x.id === k.id ? k : x)) }))
+      const k0 = get().checkins.find((x) => x.id === checkinId)
+      if (!k0?.pendente) {
+        const data = await tentarAgora<LinhaCheckin>(() => supabase.rpc("fazer_saida_manual", { p_checkin: checkinId, p_retirado_por: retiradoPor, p_motivo: motivo }).abortSignal(limite(10000)))
+        if (data) {
+          const k = paraCheckin(data)
+          set((s) => ({ checkins: s.checkins.map((x) => (x.id === k.id ? k : x)) }))
+          return
+        }
+      }
+      if (!k0) throw new Error("Check-in não encontrado.")
+      await enfileirar({ id: novoId(), igrejaId: igreja(), tipo: "saidaManual", checkinId, retiradoPor, motivo, quando: new Date().toISOString() })
     },
 
     anotarCheckin: async (checkinId, observacao) => {
@@ -554,18 +835,46 @@ export const useApp = create<Estado>()((set, get) => {
     },
 
     fazerCheckin: async (criancaId, observacao = "", salaId) => {
-      const { data, error } = await supabase.rpc("fazer_checkin", { p_crianca: criancaId, p_observacao: observacao, p_sala: salaId ?? null })
-      if (error) falhou(error)
-      const k = paraCheckin(data as LinhaCheckin)
-      set((s) => ({ checkins: [...s.checkins.filter((x) => x.id !== k.id), k] }))
-      return k
+      // o id e o código nascem aqui: se a internet cair no meio, o mesmo check-in é enviado depois sem duplicar
+      const checkinId = novoId()
+      const codigo = gerarCodigo(new Set(get().checkins.filter((k) => !k.saida).map((k) => k.codigo)))
+      const data = await tentarAgora<LinhaCheckin>(() =>
+        supabase.rpc("fazer_checkin", { p_crianca: criancaId, p_observacao: observacao, p_sala: salaId ?? null, p_id: checkinId, p_codigo: codigo }).abortSignal(limite(10000)),
+      )
+      if (data) {
+        const k = paraCheckin(data)
+        set((s) => ({ checkins: [...s.checkins.filter((x) => x.id !== k.id), k] }))
+        return k
+      }
+      // sem internet: registra aqui e envia quando voltar
+      const { criancas, salas, perfil } = get()
+      const crianca = criancas.find((c) => c.id === criancaId)
+      if (!crianca) throw new Error("Criança não encontrada.")
+      const sala = salaId ? salas.find((s) => s.id === salaId) ?? null : salaDaCrianca(crianca, salas)
+      if (!sala) throw Object.assign(new Error("Nenhuma sala cobre a idade. Escolha a sala."), { code: "P0004" })
+      const op = {
+        id: novoId(), igrejaId: igreja(), tipo: "checkin" as const, checkinId, criancaId, salaId: sala.id, sala: sala.nome,
+        observacao, codigo, registradoNome: perfil?.nome ?? null, quando: new Date().toISOString(),
+      }
+      await enfileirar(op)
+      return checkinLocal(op)
     },
 
     fazerSaida: async (checkinId, codigo, retiradoPor) => {
-      const { data, error } = await supabase.rpc("fazer_saida", { p_checkin: checkinId, p_codigo: codigo, p_retirado_por: retiradoPor })
-      if (error) falhou(error)
-      const k = paraCheckin(data as LinhaCheckin)
-      set((s) => ({ checkins: s.checkins.map((x) => (x.id === k.id ? k : x)) }))
+      const k0 = get().checkins.find((x) => x.id === checkinId)
+      // check-in que ainda não chegou no servidor: a saída vai para a fila logo atrás dele
+      if (!k0?.pendente) {
+        const data = await tentarAgora<LinhaCheckin>(() => supabase.rpc("fazer_saida", { p_checkin: checkinId, p_codigo: codigo, p_retirado_por: retiradoPor }).abortSignal(limite(10000)))
+        if (data) {
+          const k = paraCheckin(data)
+          set((s) => ({ checkins: s.checkins.map((x) => (x.id === k.id ? k : x)) }))
+          return
+        }
+      }
+      // sem internet: confere o código aqui mesmo
+      if (!k0) throw new Error("Check-in não encontrado.")
+      if (k0.codigo !== codigo.trim().toUpperCase()) throw new Error("Código não confere.")
+      await enfileirar({ id: novoId(), igrejaId: igreja(), tipo: "saida", checkinId, codigo: k0.codigo, retiradoPor, quando: new Date().toISOString() })
     },
 
     salvarEvento: async (dados, alvo) => {
@@ -686,7 +995,7 @@ export const useApp = create<Estado>()((set, get) => {
       if (foto) {
         const { error } = await supabase.storage.from("fotos").upload(caminho, foto, { upsert: true, contentType: "image/jpeg" })
         if (error) falhou(error)
-        set((s) => { const f = { ...s.fotos }; delete f[caminho]; return { fotos: f } })
+        trocouFoto(caminho)
       }
       const { data, error } = await supabase.rpc("salvar_meu_perfil", { p_nome: nome, p_telefone: telefone, p_email: email, p_com_foto: !!foto })
       if (error) falhou(error)
@@ -697,7 +1006,7 @@ export const useApp = create<Estado>()((set, get) => {
 
     convidar: async ({ email, telefone, nome, papel, novaSenha }) => {
       const { data, error } = await supabase.functions.invoke("convidar", {
-        body: { igreja_id: igreja(), email: email || undefined, telefone: telefone || undefined, nome, papel, nova_senha: novaSenha, redirect_to: window.location.origin },
+        body: { igreja_id: igreja(), email: email || undefined, telefone: telefone || undefined, nome, papel, nova_senha: novaSenha },
       })
       if (error) {
         // a função devolve { erro } com a mensagem em português
@@ -759,6 +1068,28 @@ export const useApp = create<Estado>()((set, get) => {
       if (get().igrejaId === id) await get().escolherIgreja(null)
     },
   }
+})
+
+/**
+ * Guarda no aparelho o que está na tela (um pouco depois de cada mudança, sem pesar):
+ * na próxima vez o app abre na hora com esses dados, mesmo sem internet.
+ */
+let relogioCopia = 0
+useApp.subscribe((s, antes) => {
+  if (!s.pronto || !s.sessao || !s.perfil) return
+  const mudou = s.perfil !== antes.perfil || s.vinculos !== antes.vinculos || s.igrejas !== antes.igrejas || s.igrejaId !== antes.igrejaId || CAMPOS_IGREJA.some((c) => s[c] !== antes[c])
+  if (!mudou) return
+  clearTimeout(relogioCopia)
+  relogioCopia = window.setTimeout(() => {
+    const a = useApp.getState()
+    if (!a.sessao || !a.perfil) return
+    const usuario = a.sessao.user.id
+    void gravarLocal(chaveBase(usuario), { perfil: a.perfil, vinculos: a.vinculos, igrejas: a.igrejas } satisfies CopiaBase)
+    if (a.igrejaId) {
+      const copia = Object.fromEntries(CAMPOS_IGREJA.map((c) => [c, a[c]])) as CopiaIgreja
+      void gravarLocal(chaveIgreja(usuario, a.igrejaId), copia)
+    }
+  }, 800)
 })
 
 export const useEquipe = () => useApp((s) => s.papel === "desenvolvedor" || s.papel === "admin" || s.papel === "equipe")

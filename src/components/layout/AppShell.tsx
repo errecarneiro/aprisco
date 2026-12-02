@@ -1,15 +1,16 @@
-import { Suspense, useState } from "react"
-import { NavLink, useLocation, useOutlet } from "react-router-dom"
-import { AnimatePresence, motion } from "motion/react"
+import { Suspense } from "react"
+import { NavLink, Outlet, useLocation } from "react-router-dom"
+import { motion } from "motion/react"
 import { ArrowLeftRight, Building2, CalendarDays, CodeXml, House, KeyRound, QrCode, Settings, Smartphone, Users, Wallet, type LucideIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
-import { mola, pagina } from "@/lib/motion"
+import { mola } from "@/lib/motion"
 import { useApp, useIgrejaAtual, useJanelas } from "@/lib/store"
 import type { Papel } from "@/lib/types"
 import { Janelas } from "@/components/janelas/Janelas"
 import { FundoVivo, LogoMarca } from "@/components/Marca"
 import { BaixarApp } from "@/components/BaixarApp"
 import { BotaoConta } from "@/components/PainelConta"
+import { SinalConexao } from "@/components/SinalConexao"
 
 type ItemNav = { to: string; rotulo: string; curto?: string; icone: LucideIcon; papeis: Papel[]; grupo?: "gestao" | "dev" }
 
@@ -35,8 +36,8 @@ const NO_MENU = ["/acessos", "/configuracoes", "/igrejas"]
 function Logo() {
   const igreja = useIgrejaAtual()
   return (
-    <div className="flex items-center gap-3">
-      <LogoMarca />
+    <div className="flex min-w-0 items-center gap-3">
+      <LogoMarca className="shrink-0" />
       <div className="min-w-0">
         <div className="font-display text-lg font-extrabold leading-none tracking-tight">Aprisco</div>
         <div className="mt-1 max-w-[170px] truncate text-xs text-muted-foreground">{igreja?.nome}</div>
@@ -58,11 +59,6 @@ function EsqueletoPagina() {
   )
 }
 
-function RotaCongelada() {
-  const o = useOutlet()
-  const [congelada] = useState(o)
-  return congelada
-}
 
 function ItemLateral({ item: { to, rotulo, icone: Icone }, presentes }: { item: ItemNav; presentes: number }) {
   return (
@@ -147,7 +143,7 @@ export function AppShell() {
 
       {/* Barra lateral (computador) */}
       <aside className="vidro sticky top-0 hidden h-dvh flex-col gap-6 overflow-y-auto border-r px-4 py-6 md:flex">
-        <div className="px-2"><Logo /></div>
+        <div className="flex flex-col items-start gap-2 px-2"><Logo /><SinalConexao /></div>
         <nav className="flex flex-col gap-1">
           <div className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground/80">Dia a dia</div>
           {diaADia.map((n) => <ItemLateral key={n.to + n.rotulo} item={n} presentes={presentes} />)}
@@ -170,9 +166,10 @@ export function AppShell() {
       <div className="min-w-0">
         {/* Topo (celular) */}
         <header className="pt-safe vidro sticky top-0 z-30 border-b md:hidden">
-          <div className="flex h-16 items-center justify-between px-4">
+          <div className="flex h-16 items-center justify-between gap-2 px-4">
             <Logo />
-            <div className="flex items-center gap-2">
+            <div className="flex shrink-0 items-center gap-2">
+              <SinalConexao />
               {equipe && (
                 <NavLink to="/pais" className="grid size-10 place-items-center rounded-xl border bg-card text-muted-foreground shadow-sm" aria-label="Área dos pais">
                   <Smartphone className="size-5" />
@@ -184,13 +181,12 @@ export function AppShell() {
         </header>
 
         <main className="mx-auto w-full max-w-6xl px-4 pb-36 pt-5 sm:px-6 md:px-8 md:pb-12 md:pt-8">
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.div key={pathname} variants={pagina} initial="inicial" animate="entra" exit="sai">
-              <Suspense fallback={<EsqueletoPagina />}>
-                <RotaCongelada />
-              </Suspense>
+          {/* A tela nova entra já visível (sem esperar a antiga sumir): nada de instante em branco ao trocar */}
+          <Suspense fallback={<EsqueletoPagina />}>
+            <motion.div key={pathname} initial={{ opacity: 0.4, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}>
+              <Outlet />
             </motion.div>
-          </AnimatePresence>
+          </Suspense>
         </main>
       </div>
 

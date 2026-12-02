@@ -10,6 +10,9 @@ const cors = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 }
 
+/** O link vai sempre para o endereço do Aprisco (nunca localhost nem o endereço do Supabase) */
+const SITE = "https://aprisco-roan.vercel.app"
+
 const PAPEIS = ["admin", "equipe", "responsavel"] as const
 type Papel = (typeof PAPEIS)[number]
 
@@ -41,7 +44,7 @@ Deno.serve(async (req) => {
   const { data: quem } = await admin.auth.getUser(token)
   if (!quem?.user) return resposta({ erro: "Faça login novamente." }, 401)
 
-  let corpo: { igreja_id?: string; email?: string; telefone?: string; nome?: string; papel?: Papel; redirect_to?: string; nova_senha?: boolean }
+  let corpo: { igreja_id?: string; email?: string; telefone?: string; nome?: string; papel?: Papel; nova_senha?: boolean }
   try {
     corpo = await req.json()
   } catch {
@@ -52,7 +55,6 @@ Deno.serve(async (req) => {
   const telInformado = String(corpo.telefone ?? "").trim()
   const nome = String(corpo.nome ?? "").trim()
   const papel = corpo.papel as Papel
-  const redirectTo = String(corpo.redirect_to ?? "")
   const novaSenha = corpo.nova_senha === true
 
   if (!igrejaId) return resposta({ erro: "Escolha a igreja." }, 400)
@@ -62,7 +64,6 @@ Deno.serve(async (req) => {
   if (telInformado && !tel) return resposta({ erro: "WhatsApp inválido. Use DDD + número, ex.: (11) 98888-7777." }, 400)
   if (!emailInformado && !tel) return resposta({ erro: "Informe o WhatsApp ou o e-mail da pessoa." }, 400)
   if (!PAPEIS.includes(papel)) return resposta({ erro: "Cargo inválido." }, 400)
-  if (!/^https:\/\/|^http:\/\/localhost(:\d+)?/.test(redirectTo)) return resposta({ erro: "Endereço de retorno inválido." }, 400)
 
   // Permissão: desenvolvedor e administrador convidam qualquer cargo; equipe só responsáveis
   const [{ data: perfil }, { data: vinculo }] = await Promise.all([
@@ -123,12 +124,16 @@ Deno.serve(async (req) => {
     }
   }
 
-  // Gera o link (sem enviar e-mail: quem convida manda pelo WhatsApp)
+  // Gera o código de acesso (sem enviar e-mail: quem convida manda pelo WhatsApp)
   const tipo = conta ? (conta.precisa_senha ? "magiclink" : "recovery") : "invite"
   const { data: link, error } = tipo === "invite"
-    ? await admin.auth.admin.generateLink({ type: "invite", email, options: { redirectTo, data: { nome } } })
-    : await admin.auth.admin.generateLink({ type: tipo, email, options: { redirectTo } })
-  if (error || !link?.properties?.action_link) return resposta({ erro: error?.message ?? "Não foi possível gerar o link." }, 500)
+    ? await admin.auth.admin.generateLink({ type: "invite", email, options: { redirectTo: SITE, data: { nome } } })
+    : await admin.auth.admin.generateLink({ type: tipo, email, options: { redirectTo: SITE } })
+  const codigo = link?.properties?.hashed_token
+  if (error || !codigo) return resposta({ erro: error?.message ?? "Não foi possível gerar o link." }, 500)
 
-  return resposta({ status: tipo === "recovery" ? "nova_senha" : conta ? "pendente" : "convidado", link: link.properties.action_link, login })
+  // O link é do próprio Aprisco e o código vai depois do "#": não aparece em registro de servidor nenhum,
+  // e a prévia do WhatsApp (que abre links sozinha) não consegue gastar o convite antes da pessoa.
+  // A página /convite confere o código e já leva ao primeiro acesso.
+  return resposta({ status: tipo === "recovery" ? "nova_senha" : conta ? "pendente" : "convidado", link: `${SITE}/convite#c=${codigo}&t=${tipo}`, login })
 })

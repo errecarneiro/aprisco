@@ -25,6 +25,7 @@ const telas = {
   igrejas: () => import("@/pages/Igrejas"),
   configuracoes: () => import("@/pages/Configuracoes"),
   baixar: () => import("@/pages/Baixar"),
+  convite: () => import("@/pages/AbrirConvite"),
 }
 void telas.inicio()
 void telas.pais()
@@ -41,6 +42,8 @@ const Igrejas = lazy(telas.igrejas)
 const Configuracoes = lazy(telas.configuracoes)
 const Entrar = lazy(telas.entrar)
 const Baixar = lazy(telas.baixar)
+const AbrirConvite = lazy(telas.convite)
+const BoasVindas = lazy(() => telas.entrar().then((m) => ({ default: m.BoasVindas })))
 const DefinirSenha = lazy(() => telas.entrar().then((m) => ({ default: m.DefinirSenha })))
 const SemAcesso = lazy(() => telas.entrar().then((m) => ({ default: m.SemAcesso })))
 const EscolherIgreja = lazy(() => telas.entrar().then((m) => ({ default: m.EscolherIgreja })))
@@ -73,6 +76,7 @@ function Permitir({ papeis, children }: { papeis: Papel[]; children: ReactNode }
 }
 
 function Carregando() {
+  const online = useApp((s) => s.online)
   return (
     <div className="grid min-h-dvh place-items-center">
       <FundoVivo intenso />
@@ -82,9 +86,17 @@ function Carregando() {
           <LogoMarca className="size-16 rounded-3xl" animar={false} />
         </div>
         <div className="font-display text-xl font-extrabold tracking-tight">Aprisco</div>
-        <div className="h-1 w-28 overflow-hidden rounded-full bg-muted">
-          <div className="barra-corre h-full w-1/2 rounded-full bg-marca" />
-        </div>
+        {online ? (
+          <div className="h-1 w-28 overflow-hidden rounded-full bg-muted">
+            <div className="barra-corre h-full w-1/2 rounded-full bg-marca" />
+          </div>
+        ) : (
+          // só acontece na primeira vez neste aparelho: depois disso o app abre com os dados guardados, mesmo sem internet
+          <div className="flex max-w-xs flex-col items-center gap-3 px-6 text-center text-sm text-muted-foreground">
+            <p>Sem internet agora. Na primeira vez neste aparelho o Aprisco precisa de internet para baixar os dados da igreja; depois funciona sem.</p>
+            <button type="button" onClick={() => window.location.reload()} className="rounded-2xl bg-marca px-5 py-2.5 font-semibold text-white shadow-lg shadow-primary/30">Tentar de novo</button>
+          </div>
+        )}
       </div>
     </div>
   )
@@ -104,6 +116,15 @@ function Rotas() {
       </Suspense>
     )
 
+  // Link do convite (WhatsApp): confere o código e já leva ao primeiro acesso
+  if (pathname.startsWith("/convite"))
+    return (
+      <Suspense fallback={null}>
+        <AbrirConvite />
+        <AberturaPronta />
+      </Suspense>
+    )
+
   // Enquanto não sabe quem é, a abertura do index.html continua na tela
   if (!pronto) return null
   return (
@@ -115,9 +136,10 @@ function Rotas() {
 }
 
 function Tela() {
-  const { sessao, perfil, definirSenha, igrejas, igrejaId, papel } = useApp()
+  const { sessao, perfil, definirSenha, boasVindas, igrejas, igrejaId, papel } = useApp()
   if (!sessao || !perfil) return <Entrar />
   if (definirSenha) return <DefinirSenha />
+  if (boasVindas) return <BoasVindas />
   if (igrejas.length === 0 && !perfil.desenvolvedor) return <SemAcesso />
   if (!igrejaId || !papel) return <EscolherIgreja />
 

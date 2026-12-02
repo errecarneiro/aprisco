@@ -141,6 +141,8 @@ export type Checkin = {
   motivoSaida: string | null
   registradoNome: string | null
   entregueNome: string | null
+  /** feito sem internet, ainda não chegou no servidor */
+  pendente?: boolean
 }
 
 export const TIPOS_EVENTO_PADRAO = ["Culto", "Kids", "Ensaio", "Reunião", "Retiro"]

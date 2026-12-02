@@ -2,16 +2,15 @@ import type { CapacitorConfig } from "@capacitor/cli"
 
 /**
  * App Android do Aprisco.
- * O app abre o site publicado (server.url): toda atualização publicada no Vercel
- * chega na hora para quem tem o app, sem precisar baixar um APK novo.
- * Um APK novo só é necessário quando mudar algo nativo (ícone, permissões, plugins).
+ * As telas vão dentro do APK (pasta dist): o app abre na hora e funciona sem internet.
+ * Quando sai uma versão nova no site, o app baixa sozinho em segundo plano (src/lib/atualizacao.ts)
+ * e usa na próxima vez que abrir. Um APK novo só é necessário quando mudar algo nativo (ícone, permissões, plugins).
  */
 const config: CapacitorConfig = {
   appId: "app.aprisco.igreja",
   appName: "Aprisco",
   webDir: "dist",
   server: {
-    url: "https://aprisco-roan.vercel.app",
     androidScheme: "https",
     cleartext: false,
   },
@@ -20,6 +19,15 @@ const config: CapacitorConfig = {
     backgroundColor: "#fbf9f4",
   },
   plugins: {
+    // atualização das telas feita pelo próprio app (sem serviço de terceiros e sem enviar estatísticas)
+    CapacitorUpdater: {
+      autoUpdate: false,
+      statsUrl: "",
+      appReadyTimeout: 10000,
+      autoDeleteFailed: true,
+      autoDeletePrevious: true,
+      resetWhenUpdate: true,
+    },
     SplashScreen: {
       launchShowDuration: 3000, // teto; o site esconde antes, assim que a abertura dele aparece
       launchAutoHide: true,
