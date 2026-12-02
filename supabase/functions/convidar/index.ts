@@ -17,10 +17,12 @@ function resposta(corpo: unknown, status = 200) {
   return new Response(JSON.stringify(corpo), { status, headers: { ...cors, "Content-Type": "application/json" } })
 }
 
-/** DDD + número (10 ou 11 dígitos), sem o 55 */
+/** DDD + número (10 ou 11 dígitos), sem o 55. Mesma regra de src/lib/contato.ts e private.tel_br */
 function telBr(t: string) {
-  const d = t.replace(/\D/g, "")
-  if (/^55\d{10,11}$/.test(d)) return d.slice(2)
+  const bruto = t.replace(/\D/g, "")
+  let d = bruto.replace(/^0+/, "")
+  if (/^55\d{10,11}$/.test(d)) d = d.slice(2)
+  else if (d.length !== bruto.length && /^\d{12,13}$/.test(d)) d = d.slice(2) // 0 + operadora + DDD + número
   return /^\d{10,11}$/.test(d) ? d : null
 }
 const emailDoTelefone = (tel: string) => `55${tel}@whatsapp.invalid`

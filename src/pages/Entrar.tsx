@@ -149,9 +149,9 @@ export default function Entrar() {
     const email = emailDeLogin(entrada)
     const senha = String(f.get("senha") ?? "")
     setErro("")
-    if (!email) return setErro("Digite o seu e-mail ou o WhatsApp com DDD.")
+    if (!email) return setErro("Digite o seu e-mail ou o seu número com DDD.")
     if (esqueci && ehContaWhatsapp(email)) {
-      setAviso("Quem entra pelo WhatsApp pede um link de nova senha para a administração da igreja. Ela gera o link e manda no seu WhatsApp.")
+      setAviso("Quem entra pelo número pede um link de nova senha para a administração da igreja. Ela gera o link e manda para você.")
       return
     }
     setEnviando(true)
@@ -179,7 +179,7 @@ export default function Entrar() {
       rodape={
         <div className="flex flex-col gap-4">
           <BaixarApp className="text-left" />
-          <span>Ainda não tem acesso? Peça à administração da sua igreja. Ela envia um convite para o seu WhatsApp.</span>
+          <span>Ainda não tem acesso? Peça à administração da sua igreja. Ela envia um convite para você.</span>
         </div>
       }
     >
@@ -194,8 +194,8 @@ export default function Entrar() {
           <motion.form key={esqueci ? "esqueci" : "entrar"} initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -12 }} transition={{ duration: 0.2 }} onSubmit={enviar} className="grid gap-4">
             <h2 className="flex items-center gap-2 text-lg font-bold"><Sparkles className="size-4 text-primary" /> {esqueci ? "Criar nova senha" : "Entrar"}</h2>
             <div className="grid gap-1.5">
-              <Label htmlFor="email">E-mail ou WhatsApp</Label>
-              <Input id="email" name="email" type="text" required autoComplete="username" autoCapitalize="none" spellCheck={false} placeholder="voce@email.com ou (11) 98888-7777" className="h-11 rounded-xl" />
+              <Label htmlFor="email">E-mail ou número</Label>
+              <Input id="email" name="email" type="text" required autoComplete="username" autoCapitalize="none" spellCheck={false} placeholder="seu e-mail ou número com DDD" className="h-11 rounded-xl" />
             </div>
             {!esqueci ? (
               <div className="grid gap-1.5">
@@ -206,7 +206,7 @@ export default function Entrar() {
                 <Input id="senha" name="senha" type="password" required autoComplete="current-password" className="h-11 rounded-xl" />
               </div>
             ) : (
-              <p className="text-sm text-muted-foreground">Digite seu e-mail e enviaremos um link para você criar uma nova senha. Se você entra pelo WhatsApp, peça o link à administração da igreja.</p>
+              <p className="text-sm text-muted-foreground">Digite seu e-mail e enviaremos um link para você criar uma nova senha. Se você entra pelo número, peça o link à administração da igreja.</p>
             )}
             <Erro texto={erro} />
             <Button type="submit" size="lg" disabled={enviando} className="h-12 rounded-2xl text-base">
@@ -427,7 +427,7 @@ export function SemAcesso() {
     <TelaAcesso titulo="Quase lá" subtitulo={contatoDe(sessao?.user.email)}>
       <div className="flex flex-col items-center gap-3 text-center">
         <div className="grid size-14 place-items-center rounded-2xl bg-warm text-muted-foreground"><ShieldQuestion className="size-7" /></div>
-        <p className="text-sm">Sua conta ainda não está ligada a nenhuma igreja. Peça à administração da sua igreja para liberar o seu acesso com este e-mail ou WhatsApp.</p>
+        <p className="text-sm">Sua conta ainda não está ligada a nenhuma igreja. Peça à administração da sua igreja para liberar o seu acesso com este e-mail ou número.</p>
         <Button variant="outline" className="rounded-xl" onClick={() => void sair()}><LogOut /> Sair</Button>
       </div>
     </TelaAcesso>
