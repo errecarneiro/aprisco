@@ -3,8 +3,9 @@ import { create } from "zustand"
 import type { RealtimeChannel, Session } from "@supabase/supabase-js"
 import { supabase, tipoLinkInicial } from "./supabase"
 import { addDias, hoje, isoData } from "./format"
+import { datasDaSerie, type Ocorrencia as OcorrenciaAgenda } from "./agenda"
 import { CORES } from "./seed"
-import type { Celebracao, Checkin, Crianca, Evento, Igreja, Lancamento, Membro, Ocorrencia, Papel, PapelIgreja, Perfil, Responsavel, ResultadoConvite, Sala, TipoOcorrencia } from "./types"
+import type { Celebracao, Checkin, Crianca, Evento, Igreja, Lancamento, Local, Membro, Ocorrencia, Papel, PapelIgreja, Perfil, Responsavel, ResultadoConvite, Sala, TipoOcorrencia } from "./types"
 
 type LinhaResp = { id: string; nome: string; parentesco: string; telefone: string; email: string | null; usuario_id: string | null; foto: string | null }
 type LinhaCrianca = {
@@ -21,7 +22,13 @@ type LinhaSala = {
   cor: string; local: string; descricao: string; ativa: boolean; ordem: number
 }
 type LinhaOcorrencia = { id: string; crianca_id: string; checkin_id: string | null; tipo: TipoOcorrencia; descricao: string; autor_nome: string | null; criado_por: string | null; criado_em: string }
-type LinhaEvento = { id: string; titulo: string; data: string; hora: string; local: string; tipo: Evento["tipo"]; vagas: number; inscritos: number }
+type LinhaEvento = {
+  id: string; titulo: string; data: string; hora: string; hora_fim: string | null; dia_todo: boolean; local: string; local_id: string | null
+  tipo: Evento["tipo"]; descricao: string | null; vagas: number; inscritos: number; repetir: Evento["repetir"]; intervalo: number
+  dias_semana: number[] | null; mensal_por: Evento["mensalPor"]; repetir_ate: string | null; repetir_vezes: number | null
+  excecoes: string[] | null; serie_id: string | null; data_original: string | null
+}
+type LinhaLocal = { id: string; nome: string; descricao: string | null; capacidade: number | null; cor: string; ativo: boolean; ordem: number }
 type LinhaLancamento = { id: string; data: string; descricao: string; categoria: string; tipo: Lancamento["tipo"]; valor: number | string }
 
 const paraResp = (r: LinhaResp): Responsavel => ({ id: r.id, nome: r.nome, parentesco: r.parentesco, telefone: r.telefone, email: r.email, usuarioId: r.usuario_id, foto: r.foto })
@@ -57,7 +64,24 @@ const deSala = (x: Partial<Sala>) => {
 const paraOcorrencia = (r: LinhaOcorrencia): Ocorrencia => ({
   id: r.id, criancaId: r.crianca_id, checkinId: r.checkin_id, tipo: r.tipo, descricao: r.descricao, autor: r.autor_nome, criadoPor: r.criado_por, criadoEm: r.criado_em,
 })
-const paraEvento = ({ id, titulo, data, hora, local, tipo, vagas, inscritos }: LinhaEvento): Evento => ({ id, titulo, data, hora: hora.slice(0, 5), local, tipo, vagas, inscritos })
+const paraEvento = (r: LinhaEvento): Evento => ({
+  id: r.id, titulo: r.titulo, data: r.data, hora: r.hora.slice(0, 5), horaFim: r.hora_fim ? r.hora_fim.slice(0, 5) : null, diaTodo: !!r.dia_todo,
+  local: r.local, localId: r.local_id, tipo: r.tipo, descricao: r.descricao ?? "", vagas: r.vagas, inscritos: r.inscritos,
+  repetir: r.repetir ?? "nao", intervalo: r.intervalo ?? 1, diasSemana: r.dias_semana, mensalPor: r.mensal_por ?? "dia",
+  repetirAte: r.repetir_ate, repetirVezes: r.repetir_vezes, excecoes: r.excecoes ?? [], serieId: r.serie_id, dataOriginal: r.data_original,
+})
+/** Campos que o formulário de evento edita */
+export type DadosEvento = Omit<Evento, "id" | "inscritos" | "excecoes" | "serieId" | "dataOriginal">
+export type ModoSerie = "este" | "seguintes" | "todos"
+const deEvento = (e: DadosEvento) => ({
+  titulo: e.titulo.trim(), data: e.data, hora: e.diaTodo ? "00:00" : e.hora, hora_fim: e.diaTodo ? null : e.horaFim || null, dia_todo: e.diaTodo,
+  local: e.local.trim(), local_id: e.localId, tipo: e.tipo, descricao: e.descricao.trim() || null, vagas: e.vagas,
+  repetir: e.repetir, intervalo: e.intervalo, dias_semana: e.repetir === "semanal" ? e.diasSemana : null, mensal_por: e.mensalPor,
+  repetir_ate: e.repetir === "nao" ? null : e.repetirAte, repetir_vezes: e.repetir === "nao" || e.repetirAte ? null : e.repetirVezes,
+})
+const paraLocal = (r: LinhaLocal): Local => ({ id: r.id, nome: r.nome, descricao: r.descricao ?? "", capacidade: r.capacidade, cor: r.cor, ativo: r.ativo, ordem: r.ordem })
+/** yyyy-mm-dd -> data local */
+const dataDe = (s: string) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d) }
 const paraLancamento = ({ id, data, descricao, categoria, tipo, valor }: LinhaLancamento): Lancamento => ({ id, data, descricao, categoria, tipo, valor: Number(valor) })
 
 const SELECT_CRIANCA = "id, nome, nascimento, alergias, observacoes, cor, genero, diagnostico, foto, sala_id, responsaveis(id, nome, parentesco, telefone, email, usuario_id, foto)"
@@ -94,6 +118,7 @@ type Estado = {
   celebracoes: Celebracao[]
   ocorrencias: Ocorrencia[]
   salas: Sala[]
+  locais: Local[]
   /** caminho da foto -> endereço temporário assinado */
   fotos: Record<string, string>
 
@@ -107,8 +132,13 @@ type Estado = {
   addResponsavel: (criancaId: string, r: Responsavel) => Promise<void>
   fazerCheckin: (criancaId: string, observacao?: string, salaId?: string) => Promise<Checkin>
   fazerSaida: (checkinId: string, codigo: string, retiradoPor: string) => Promise<void>
-  addEvento: (e: Omit<Evento, "id" | "inscritos">) => Promise<void>
-  inscrever: (eventoId: string) => Promise<void>
+  /** cria (sem alvo) ou altera um dia / uma série conforme o modo */
+  salvarEvento: (dados: DadosEvento, alvo?: { ocorrencia: OcorrenciaAgenda; modo: ModoSerie }) => Promise<void>
+  excluirEvento: (ocorrencia: OcorrenciaAgenda, modo: ModoSerie) => Promise<void>
+  inscrever: (ocorrencia: OcorrenciaAgenda) => Promise<void>
+  salvarLocal: (local: Partial<Local> & { id?: string }) => Promise<void>
+  removerLocal: (id: string) => Promise<void>
+  reordenarLocais: (ids: string[]) => Promise<void>
   addLancamento: (l: Omit<Lancamento, "id">) => Promise<void>
 
   salvarCrianca: (id: string, campos: Partial<Pick<Crianca, "nome" | "nascimento" | "alergias" | "observacoes" | "genero" | "diagnostico" | "salaId">>) => Promise<void>
@@ -154,9 +184,18 @@ export const useApp = create<Estado>()((set, get) => {
   async function carregarEventos() {
     const id = get().igrejaId
     if (!id) return
-    const { data, error } = await supabase.from("eventos").select("*").eq("igreja_id", id).gte("data", isoData(addDias(hoje(), -1))).order("data")
+    // séries antigas continuam valendo, então vêm todas; eventos únicos, do último ano para cá
+    const desde = isoData(addDias(hoje(), -400))
+    const { data, error } = await supabase.from("eventos").select("*").eq("igreja_id", id).or(`repetir.neq.nao,data.gte.${desde}`).order("data").limit(5000)
     if (error) falhou(error)
     set({ eventos: (data as LinhaEvento[]).map(paraEvento) })
+  }
+  async function carregarLocais() {
+    const id = get().igrejaId
+    if (!id) return
+    const { data, error } = await supabase.from("locais").select("*").eq("igreja_id", id).order("ordem").order("nome")
+    if (error) falhou(error)
+    set({ locais: (data as LinhaLocal[]).map(paraLocal) })
   }
   async function carregarCelebracoes() {
     const id = get().igrejaId
@@ -222,6 +261,7 @@ export const useApp = create<Estado>()((set, get) => {
       .on("postgres_changes", { event: "*", schema: "public", table: "celebracoes", filter: filtro }, () => void carregarCelebracoes())
       .on("postgres_changes", { event: "*", schema: "public", table: "ocorrencias", filter: filtro }, () => void carregarOcorrencias())
       .on("postgres_changes", { event: "*", schema: "public", table: "salas", filter: filtro }, () => void carregarSalas())
+      .on("postgres_changes", { event: "*", schema: "public", table: "locais", filter: filtro }, () => void carregarLocais())
       .subscribe()
   }
 
@@ -236,7 +276,7 @@ export const useApp = create<Estado>()((set, get) => {
     if (!sessao) {
       canal?.unsubscribe()
       canal = null
-      set({ perfil: null, igrejas: [], vinculos: [], igrejaId: null, papel: null, criancas: [], checkins: [], eventos: [], lancamentos: [], membros: [], celebracoes: [], ocorrencias: [], salas: [], fotos: {}, pronto: true, definirSenha: false })
+      set({ perfil: null, igrejas: [], vinculos: [], igrejaId: null, papel: null, criancas: [], checkins: [], eventos: [], lancamentos: [], membros: [], celebracoes: [], ocorrencias: [], salas: [], locais: [], fotos: {}, pronto: true, definirSenha: false })
       return
     }
     // O perfil é criado por um gatilho no banco; tenta algumas vezes logo após o cadastro
@@ -284,6 +324,7 @@ export const useApp = create<Estado>()((set, get) => {
     celebracoes: [],
     ocorrencias: [],
     salas: [],
+    locais: [],
     fotos: {},
 
     iniciar: () => {
@@ -299,7 +340,7 @@ export const useApp = create<Estado>()((set, get) => {
 
     escolherIgreja: async (id) => {
       salvarIgreja(id)
-      set({ igrejaId: id, papel: papelNa(id), criancas: [], checkins: [], eventos: [], lancamentos: [], membros: [], celebracoes: [], ocorrencias: [], salas: [] })
+      set({ igrejaId: id, papel: papelNa(id), criancas: [], checkins: [], eventos: [], lancamentos: [], membros: [], celebracoes: [], ocorrencias: [], salas: [], locais: [] })
       if (id) {
         await get().carregar()
         assinarTempoReal()
@@ -326,6 +367,7 @@ export const useApp = create<Estado>()((set, get) => {
           carregarCelebracoes(),
           carregarOcorrencias(),
           carregarSalas(),
+          carregarLocais(),
         ]
         if (papel === "admin" || papel === "desenvolvedor") {
           const desde = isoData(new Date(hoje().getFullYear(), hoje().getMonth() - 11, 1))
@@ -515,17 +557,105 @@ export const useApp = create<Estado>()((set, get) => {
       set((s) => ({ checkins: s.checkins.map((x) => (x.id === k.id ? k : x)) }))
     },
 
-    addEvento: async (e) => {
-      const { data, error } = await supabase.from("eventos").insert({ ...e, igreja_id: igreja() }).select("*").single()
-      if (error) falhou(error)
-      set((s) => ({ eventos: [...s.eventos, paraEvento(data as LinhaEvento)] }))
+    salvarEvento: async (dados, alvo) => {
+      const linha = deEvento(dados)
+      const ins = async (extra: Record<string, unknown> = {}) => {
+        const { error } = await supabase.from("eventos").insert({ ...linha, ...extra, igreja_id: igreja() })
+        if (error) falhou(error)
+      }
+      const upd = async (id: string, campos: Record<string, unknown>) => {
+        const { error } = await supabase.from("eventos").update(campos).eq("id", id)
+        if (error) falhou(error)
+      }
+      if (!alvo) await ins()
+      else {
+        const { ocorrencia: o, modo } = alvo
+        const serie = o.serieId ? get().eventos.find((e) => e.id === o.serieId) : undefined
+        if (!serie || !o.dataNaSerie) await upd(o.evento.id, linha)
+        else if (modo === "este") {
+          // um dia só: vira um evento à parte ligado à série
+          const soDia = { ...linha, repetir: "nao", dias_semana: null, repetir_ate: null, repetir_vezes: null }
+          if (o.evento.id !== serie.id) await upd(o.evento.id, soDia)
+          else await ins({ ...soDia, serie_id: serie.id, data_original: o.dataNaSerie })
+        } else if (modo === "todos" || o.dataNaSerie <= serie.data) {
+          // a série inteira: mudar o dia desloca o começo da série
+          const desloc = Math.round((dataDe(dados.data).getTime() - dataDe(o.data).getTime()) / 86400000)
+          await upd(serie.id, { ...linha, data: isoData(addDias(dataDe(serie.data), desloc)), ...(desloc !== 0 ? { excecoes: [] } : {}) })
+        } else {
+          // este e os seguintes: a série atual termina na véspera e nasce uma nova a partir daqui
+          const corte = o.dataNaSerie
+          const vespera = addDias(dataDe(corte), -1)
+          const antes = datasDaSerie(serie, vespera).length
+          await upd(serie.id, { repetir_ate: isoData(vespera), repetir_vezes: null })
+          const restantes = linha.repetir_vezes ? Math.max(1, linha.repetir_vezes - antes) : null
+          const { data: nova, error } = await supabase.from("eventos")
+            .insert({ ...linha, repetir_vezes: restantes, excecoes: serie.excecoes.filter((x) => x >= corte), igreja_id: igreja() })
+            .select("id").single()
+          if (error) falhou(error)
+          const r = await supabase.from("eventos").update({ serie_id: (nova as { id: string }).id }).eq("serie_id", serie.id).gte("data_original", corte)
+          if (r.error) falhou(r.error)
+        }
+      }
+      await carregarEventos()
     },
 
-    inscrever: async (eventoId) => {
-      const { data, error } = await supabase.rpc("inscrever_evento", { p_evento: eventoId })
+    excluirEvento: async (o, modo) => {
+      const serie = o.serieId ? get().eventos.find((e) => e.id === o.serieId) : undefined
+      const del = async (id: string) => {
+        const { error } = await supabase.from("eventos").delete().eq("id", id)
+        if (error) falhou(error)
+      }
+      if (!serie || !o.dataNaSerie) await del(o.evento.id)
+      else if (modo === "todos" || (modo === "seguintes" && o.dataNaSerie <= serie.data)) await del(serie.id)
+      else if (modo === "este") {
+        const { error } = await supabase.from("eventos").update({ excecoes: [...new Set([...serie.excecoes, o.dataNaSerie])] }).eq("id", serie.id)
+        if (error) falhou(error)
+        if (o.evento.id !== serie.id) await del(o.evento.id)
+      } else {
+        const { error } = await supabase.from("eventos").update({ repetir_ate: isoData(addDias(dataDe(o.dataNaSerie), -1)), repetir_vezes: null }).eq("id", serie.id)
+        if (error) falhou(error)
+        const r = await supabase.from("eventos").delete().eq("serie_id", serie.id).gte("data_original", o.dataNaSerie)
+        if (r.error) falhou(r.error)
+      }
+      await carregarEventos()
+    },
+
+    inscrever: async (o) => {
+      const { error } = await supabase.rpc("inscrever_evento", { p_evento: o.evento.id, p_data: o.evento.repetir !== "nao" ? o.data : null })
       if (error) falhou(error)
-      const ev = paraEvento(data as LinhaEvento)
-      set((s) => ({ eventos: s.eventos.map((x) => (x.id === ev.id ? ev : x)) }))
+      await carregarEventos()
+    },
+
+    salvarLocal: async ({ id, ...c }) => {
+      const linha: Record<string, unknown> = {}
+      if (c.nome !== undefined) linha.nome = c.nome.trim()
+      if (c.descricao !== undefined) linha.descricao = c.descricao.trim() || null
+      if (c.capacidade !== undefined) linha.capacidade = c.capacidade
+      if (c.cor !== undefined) linha.cor = c.cor
+      if (c.ativo !== undefined) linha.ativo = c.ativo
+      if (id) {
+        const { error } = await supabase.from("locais").update(linha).eq("id", id)
+        if (error) falhou(error)
+      } else {
+        const ordem = Math.max(-1, ...get().locais.map((l) => l.ordem)) + 1
+        const { error } = await supabase.from("locais").insert({ ...linha, ordem, igreja_id: igreja() })
+        if (error) falhou(error)
+      }
+      await carregarLocais()
+    },
+
+    removerLocal: async (id) => {
+      const { error } = await supabase.from("locais").delete().eq("id", id)
+      if (error) falhou(error)
+      set((s) => ({ locais: s.locais.filter((l) => l.id !== id) }))
+      await carregarEventos()
+    },
+
+    reordenarLocais: async (ids) => {
+      set((s) => ({ locais: ids.map((id, i) => ({ ...s.locais.find((x) => x.id === id)!, ordem: i })) }))
+      const r = await Promise.all(ids.map((id, i) => supabase.from("locais").update({ ordem: i }).eq("id", id)))
+      const erro = r.find((x) => x.error)?.error
+      if (erro) { await carregarLocais(); falhou(erro) }
     },
 
     addLancamento: async (l) => {

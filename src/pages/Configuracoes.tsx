@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react"
 import { AnimatePresence, motion } from "motion/react"
+import { useSearchParams } from "react-router-dom"
 import { toast } from "sonner"
 import { ArrowDown, ArrowUp, Building2, CalendarDays, DoorOpen, EyeOff, Loader2, MapPin, Pencil, Plus, QrCode, Settings, Trash2, TriangleAlert, Users, Wallet, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -13,13 +14,14 @@ import { mensagemErro } from "@/lib/supabase"
 import { faixaTexto, limiteIdade } from "@/lib/format"
 import { mola } from "@/lib/motion"
 import { cn } from "@/lib/utils"
-import { CATEGORIAS_PADRAO, TIPOS_EVENTO_PADRAO, type Igreja, type Sala } from "@/lib/types"
-import { CabecalhoPagina } from "@/components/comum"
+import { CATEGORIAS_PADRAO, TIPOS_EVENTO_PADRAO, type Igreja, type Local, type Sala } from "@/lib/types"
+import { CabecalhoPagina, Interruptor } from "@/components/comum"
 import { Campo } from "@/components/janelas/Janelas"
 
-type Aba = "salas" | "igreja" | "checkin" | "listas"
+type Aba = "salas" | "locais" | "igreja" | "checkin" | "listas"
 const ABAS: { id: Aba; rotulo: string; icone: ReactNode }[] = [
   { id: "salas", rotulo: "Salas", icone: <DoorOpen className="size-4" /> },
+  { id: "locais", rotulo: "Locais", icone: <MapPin className="size-4" /> },
   { id: "checkin", rotulo: "Check-in", icone: <QrCode className="size-4" /> },
   { id: "listas", rotulo: "Agenda e caixa", icone: <CalendarDays className="size-4" /> },
   { id: "igreja", rotulo: "Igreja", icone: <Building2 className="size-4" /> },
@@ -27,7 +29,10 @@ const ABAS: { id: Aba; rotulo: string; icone: ReactNode }[] = [
 
 export default function Configuracoes() {
   const igreja = useIgrejaAtual()
-  const [aba, setAba] = useState<Aba>("salas")
+  const [params, setParams] = useSearchParams()
+  const pedida = params.get("aba")
+  const aba: Aba = ABAS.some((a) => a.id === pedida) ? (pedida as Aba) : "salas"
+  const setAba = (a: Aba) => setParams(a === "salas" ? {} : { aba: a }, { replace: true })
   if (!igreja) return null
   return (
     <div className="flex flex-col gap-6">
@@ -45,6 +50,7 @@ export default function Configuracoes() {
       <AnimatePresence mode="wait">
         <motion.div key={aba} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.22 }}>
           {aba === "salas" && <ConfigSalas />}
+          {aba === "locais" && <ConfigLocais />}
           {aba === "checkin" && <ConfigCheckin igreja={igreja} />}
           {aba === "listas" && <ConfigListas igreja={igreja} />}
           {aba === "igreja" && <ConfigIgreja igreja={igreja} />}
@@ -318,22 +324,6 @@ function EditarSala({ sala, fechar }: { sala: Sala | "nova" | null; fechar: () =
   )
 }
 
-/* ---------------- Interruptor ---------------- */
-function Interruptor({ ligado, aoMudar, rotulo }: { ligado: boolean; aoMudar: (v: boolean) => void; rotulo: string }) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={ligado}
-      aria-label={rotulo}
-      onClick={(e) => { e.preventDefault(); aoMudar(!ligado) }}
-      className={cn("relative h-7 w-12 shrink-0 rounded-full transition-colors", ligado ? "bg-success" : "bg-muted-foreground/30")}
-    >
-      <motion.span layout transition={mola} className={cn("absolute top-1 size-5 rounded-full bg-white shadow-sm", ligado ? "right-1" : "left-1")} />
-    </button>
-  )
-}
-
 /* ---------------- Check-in ---------------- */
 function ConfigCheckin({ igreja }: { igreja: Igreja }) {
   const salvarIgreja = useApp((s) => s.salvarIgreja)
@@ -453,5 +443,188 @@ function ConfigIgreja({ igreja }: { igreja: Igreja }) {
       <Campo id="cfg-endereco" rotulo="Endereço" defaultValue={igreja.endereco} placeholder="Rua, número, bairro" />
       <Button type="submit" disabled={salvando} className="justify-self-end rounded-xl">{salvando && <Loader2 className="animate-spin" />} Salvar</Button>
     </form>
+  )
+}
+
+/* ---------------- Locais ---------------- */
+function ConfigLocais() {
+  const { locais, eventos, salvarLocal, reordenarLocais } = useApp()
+  const [editando, setEditando] = useState<Local | "novo" | null>(null)
+  const ordenados = useMemo(() => [...locais].sort((a, b) => a.ordem - b.ordem), [locais])
+  const hojeIso = new Date().toISOString().slice(0, 10)
+  const usoDe = (id: string) => eventos.filter((e) => e.localId === id && (e.repetir !== "nao" || e.data >= hojeIso)).length
+
+  const mover = async (i: number, d: -1 | 1) => {
+    const ids = ordenados.map((l) => l.id)
+    ;[ids[i], ids[i + d]] = [ids[i + d], ids[i]]
+    try { await reordenarLocais(ids) } catch (e) { toast.error(mensagemErro(e)) }
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="max-w-xl text-sm text-muted-foreground">
+          Onde os eventos acontecem: templo, salão, salas, chácara. Eles aparecem ao criar um evento, servem de filtro na agenda e avisam quando dois eventos caem no mesmo lugar e horário.
+        </p>
+        <Button className="rounded-xl" onClick={() => setEditando("novo")}><Plus /> Novo local</Button>
+      </div>
+      <div className="flex flex-col gap-2">
+        <AnimatePresence initial={true} mode="popLayout">
+          {ordenados.map((l, i) => {
+            const uso = usoDe(l.id)
+            return (
+              <motion.div
+                layout
+                key={l.id}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0, transition: { ...mola, delay: Math.min(i * 0.04, 0.3) } }}
+                exit={{ opacity: 0, x: 30 }}
+                transition={mola}
+                className={cn("flex items-center gap-3 rounded-3xl border bg-card p-3 shadow-sm", !l.ativo && "opacity-60")}
+              >
+                <div className="flex flex-col">
+                  <Button size="icon" variant="ghost" className="size-7 rounded-lg" disabled={i === 0} aria-label="Subir" onClick={() => void mover(i, -1)}><ArrowUp /></Button>
+                  <Button size="icon" variant="ghost" className="size-7 rounded-lg" disabled={i === ordenados.length - 1} aria-label="Descer" onClick={() => void mover(i, 1)}><ArrowDown /></Button>
+                </div>
+                <div className="grid size-12 shrink-0 place-items-center rounded-2xl text-white shadow-sm" style={{ background: `linear-gradient(140deg, ${l.cor}, color-mix(in oklab, ${l.cor} 70%, black))` }}>
+                  <MapPin className="size-5" />
+                </div>
+                <button className="min-w-0 flex-1 text-left" onClick={() => setEditando(l)}>
+                  <div className="flex flex-wrap items-center gap-x-2">
+                    <span className="truncate font-semibold">{l.nome}</span>
+                    {!l.ativo && <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs font-semibold text-muted-foreground"><EyeOff className="size-3" /> desativado</span>}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-sm text-muted-foreground">
+                    <span className="inline-flex items-center gap-1"><CalendarDays className="size-3.5" />{uso === 0 ? "nenhum evento" : `${uso} evento${uso > 1 ? "s" : ""} marcado${uso > 1 ? "s" : ""}`}</span>
+                    {l.capacidade && <span className="inline-flex items-center gap-1"><Users className="size-3.5" />até {l.capacidade} pessoas</span>}
+                    {l.descricao && <span className="truncate">{l.descricao}</span>}
+                  </div>
+                </button>
+                <Interruptor
+                  ligado={l.ativo}
+                  rotulo={l.ativo ? "Desativar local" : "Ativar local"}
+                  aoMudar={async (v) => { try { await salvarLocal({ id: l.id, ativo: v }) } catch (e) { toast.error(mensagemErro(e)) } }}
+                />
+                <Button size="icon" variant="ghost" className="size-9 rounded-xl" aria-label={`Editar ${l.nome}`} onClick={() => setEditando(l)}><Pencil /></Button>
+              </motion.div>
+            )
+          })}
+        </AnimatePresence>
+        {ordenados.length === 0 && (
+          <div className="rounded-3xl border-2 border-dashed p-8 text-center text-sm text-muted-foreground">Nenhum local ainda. Cadastre o primeiro.</div>
+        )}
+      </div>
+      <EditarLocal local={editando} fechar={() => setEditando(null)} uso={editando && editando !== "novo" ? usoDe(editando.id) : 0} />
+    </div>
+  )
+}
+
+function EditarLocal({ local, fechar, uso }: { local: Local | "novo" | null; fechar: () => void; uso: number }) {
+  const { salvarLocal, removerLocal, locais } = useApp()
+  const atual = local && local !== "novo" ? local : null
+  const [cor, setCor] = useState(CORES_SALA[3])
+  const [ativo, setAtivo] = useState(true)
+  const [salvando, setSalvando] = useState(false)
+  const [apagar, setApagar] = useState(false)
+
+  useEffect(() => {
+    if (!local) return
+    setApagar(false)
+    setCor(local === "novo" ? CORES_SALA[locais.length % CORES_SALA.length] : local.cor)
+    setAtivo(local === "novo" ? true : local.ativo)
+  }, [local]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  return (
+    <Dialog open={!!local} onOpenChange={(v) => !v && fechar()}>
+      <DialogContent className="max-h-[92dvh] overflow-y-auto rounded-3xl sm:max-w-md">
+        {local && (
+          <>
+            <DialogHeader>
+              <DialogTitle className="font-display text-xl">{atual ? `Editar ${atual.nome}` : "Novo local"}</DialogTitle>
+              <DialogDescription>Um lugar onde a igreja faz cultos, reuniões ou eventos.</DialogDescription>
+            </DialogHeader>
+            <form
+              key={atual?.id ?? "novo"}
+              className="grid gap-4"
+              onSubmit={async (e) => {
+                e.preventDefault()
+                const f = new FormData(e.currentTarget)
+                const g = (k: string) => String(f.get(k) ?? "").trim()
+                const cap = Number(g("local-capacidade"))
+                setSalvando(true)
+                try {
+                  await salvarLocal({ id: atual?.id, nome: g("local-nome"), descricao: g("local-descricao"), capacidade: cap > 0 ? Math.floor(cap) : null, cor, ativo })
+                  toast.success(atual ? "Local atualizado" : "Local criado")
+                  fechar()
+                } catch (err) {
+                  toast.error(mensagemErro(err))
+                } finally {
+                  setSalvando(false)
+                }
+              }}
+            >
+              <Campo id="local-nome" rotulo="Nome" required maxLength={60} defaultValue={atual?.nome} placeholder="Ex.: Templo, Salão social, Sala 3" />
+              <Campo id="local-descricao" rotulo="Onde fica / observação (opcional)" maxLength={300} defaultValue={atual?.descricao} placeholder="Ex.: 2º andar, ao lado da cantina" />
+              <Campo id="local-capacidade" rotulo="Capacidade (opcional)" type="number" inputMode="numeric" min={1} defaultValue={atual?.capacidade ?? ""} placeholder="Sem limite" />
+              <div className="grid gap-1.5">
+                <Label>Cor</Label>
+                <div className="flex flex-wrap gap-2">
+                  {CORES_SALA.map((c) => (
+                    <motion.button
+                      key={c}
+                      type="button"
+                      whileTap={{ scale: 0.9 }}
+                      onClick={() => setCor(c)}
+                      aria-label={`Cor ${c}`}
+                      className={cn("grid size-9 place-items-center rounded-full ring-offset-2 ring-offset-background transition-shadow", cor === c && "ring-2 ring-foreground")}
+                      style={{ background: c }}
+                    >
+                      {cor === c && <motion.span layoutId="cor-local" className="size-2.5 rounded-full bg-white" />}
+                    </motion.button>
+                  ))}
+                </div>
+              </div>
+              <label className="flex items-center justify-between gap-3 rounded-2xl bg-muted/60 p-3">
+                <div>
+                  <div className="text-sm font-semibold">Local ativo</div>
+                  <div className="text-xs text-muted-foreground">Desativado, ele some das opções de novos eventos.</div>
+                </div>
+                <Interruptor ligado={ativo} rotulo="Local ativo" aoMudar={setAtivo} />
+              </label>
+              <DialogFooter className="gap-2 sm:justify-between">
+                {atual ? (
+                  apagar ? (
+                    <div className="flex items-center gap-2">
+                      <Button
+                        type="button"
+                        variant="destructive"
+                        className="rounded-xl"
+                        onClick={async () => {
+                          try { await removerLocal(atual.id); toast.success("Local excluído"); fechar() } catch (e) { toast.error(mensagemErro(e)) }
+                        }}
+                      >
+                        Excluir de vez
+                      </Button>
+                      <Button type="button" variant="ghost" className="rounded-xl" onClick={() => setApagar(false)}>Não</Button>
+                    </div>
+                  ) : (
+                    <Button type="button" variant="ghost" className="rounded-xl text-destructive hover:text-destructive" onClick={() => setApagar(true)}><Trash2 /> Excluir</Button>
+                  )
+                ) : <span />}
+                <div className="flex gap-2">
+                  <Button type="button" variant="outline" className="rounded-xl" onClick={fechar}>Cancelar</Button>
+                  <Button type="submit" disabled={salvando} className="rounded-xl">{salvando && <Loader2 className="animate-spin" />} Salvar</Button>
+                </div>
+              </DialogFooter>
+              {apagar && (
+                <p className="-mt-2 text-xs text-muted-foreground">
+                  {uso > 0 ? `${uso} evento${uso > 1 ? "s continuam" : " continua"} na agenda com o nome "${atual?.nome}", só sem o vínculo com o cadastro.` : "Nenhum evento marcado usa esse local."}
+                </p>
+              )}
+            </form>
+          </>
+        )}
+      </DialogContent>
+    </Dialog>
   )
 }

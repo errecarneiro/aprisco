@@ -4,7 +4,7 @@ import { QRCodeSVG } from "qrcode.react"
 import { Accessibility, Camera, Loader2, TriangleAlert } from "lucide-react"
 import { toast } from "sonner"
 import { cn } from "@/lib/utils"
-import { cascata, sobe } from "@/lib/motion"
+import { cascata, mola, sobe } from "@/lib/motion"
 import { fmtHora, iniciais } from "@/lib/format"
 import { useApp } from "@/lib/store"
 import { mensagemErro } from "@/lib/supabase"
@@ -214,5 +214,21 @@ export function Vazio({ icone, titulo, texto, acao }: { icone: ReactNode; titulo
       {texto && <p className="max-w-xs text-sm text-muted-foreground">{texto}</p>}
       {acao && <div className="mt-2">{acao}</div>}
     </motion.div>
+  )
+}
+
+/** Liga/desliga */
+export function Interruptor({ ligado, aoMudar, rotulo, pequeno }: { ligado: boolean; aoMudar: (v: boolean) => void; rotulo: string; pequeno?: boolean }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={ligado}
+      aria-label={rotulo}
+      onClick={(e) => { e.preventDefault(); aoMudar(!ligado) }}
+      className={cn("relative shrink-0 rounded-full transition-colors", pequeno ? "h-5 w-9" : "h-7 w-12", ligado ? "bg-success" : "bg-muted-foreground/30")}
+    >
+      <motion.span layout transition={mola} className={cn("absolute rounded-full bg-white shadow-sm", pequeno ? "top-0.5 size-4" : "top-1 size-5", ligado ? (pequeno ? "right-0.5" : "right-1") : pequeno ? "left-0.5" : "left-1")} />
+    </button>
   )
 }

@@ -4,7 +4,8 @@ import { Bell, CalendarDays, HeartHandshake, QrCode, Smartphone } from "lucide-r
 import { QRCodeSVG } from "qrcode.react"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useApp } from "@/lib/store"
-import { DIAS, fmtHora, hoje, idadeTexto, MESES, parseData, primeiroNome, salaDaCrianca } from "@/lib/format"
+import { addDias, DIAS, fmtHora, hoje, idadeTexto, MESES, parseData, primeiroNome, salaDaCrianca } from "@/lib/format"
+import { ocorrenciasEntre, textoHorario } from "@/lib/agenda"
 import { mola } from "@/lib/motion"
 import { AvatarCrianca, CabecalhoPagina, EtiquetaSeguranca, SeloExemplo } from "@/components/comum"
 import { qrFamilia } from "@/components/LeitorQR"
@@ -24,7 +25,10 @@ export default function Pais() {
   const filhos = ehResponsavel ? criancas : criancas.filter((c) => c.responsaveis.some((r) => r.nome === pai))
   const eu = filhos.flatMap((c) => c.responsaveis).find((r) => (ehResponsavel ? r.usuarioId === sessao?.user.id : r.nome === pai))
   const h = hoje()
-  const proximos = eventos.filter((e) => parseData(e.data) >= h && (e.tipo === "Kids" || e.tipo === "Culto")).sort((a, b) => a.data.localeCompare(b.data)).slice(0, 3)
+  const proximos = ocorrenciasEntre(eventos, h, addDias(h, 60))
+    .filter((o) => o.evento.tipo === "Kids" || o.evento.tipo === "Culto")
+    .slice(0, 3)
+    .map((o) => ({ ...o.evento, data: o.data, id: o.chave }))
 
   return (
     <div className="flex flex-col gap-6">
@@ -153,7 +157,7 @@ export default function Pais() {
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="truncate text-sm font-semibold">{e.titulo}</div>
-                        <div className="text-xs text-muted-foreground">{DIAS[d.getDay()]} · {e.hora}</div>
+                        <div className="text-xs text-muted-foreground">{DIAS[d.getDay()]} · {textoHorario(e)}</div>
                       </div>
                     </div>
                   )

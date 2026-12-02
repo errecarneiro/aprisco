@@ -136,17 +136,50 @@ export type Checkin = {
 export const TIPOS_EVENTO_PADRAO = ["Culto", "Kids", "Ensaio", "Reunião", "Retiro"]
 export type TipoEvento = string
 
+export type Repeticao = "nao" | "diario" | "semanal" | "mensal" | "anual"
+
+/** Onde os eventos acontecem (cadastrado em Configurações) */
+export type Local = {
+  id: string
+  nome: string
+  descricao: string
+  capacidade: number | null
+  cor: string
+  ativo: boolean
+  ordem: number
+}
+
 export type Evento = {
   id: string
   titulo: string
-  /** yyyy-mm-dd */
+  /** yyyy-mm-dd: o dia do evento, ou o primeiro dia de uma série */
   data: string
+  /** hh:mm */
   hora: string
+  horaFim: string | null
+  diaTodo: boolean
+  /** nome do local (copiado do cadastro, ou escrito à mão) */
   local: string
+  localId: string | null
   tipo: TipoEvento
+  descricao: string
   /** 0 = sem inscrição */
   vagas: number
   inscritos: number
+  repetir: Repeticao
+  /** a cada N dias/semanas/meses/anos */
+  intervalo: number
+  /** 0 = domingo; só para "semanal" */
+  diasSemana: number[] | null
+  /** mensal: no mesmo dia do mês, ou na mesma semana (ex.: 2º domingo) */
+  mensalPor: "dia" | "semana"
+  repetirAte: string | null
+  repetirVezes: number | null
+  /** dias apagados de uma série */
+  excecoes: string[]
+  /** quando é um dia alterado de uma série: a série e o dia original */
+  serieId: string | null
+  dataOriginal: string | null
 }
 
 export type TipoLancamento = "entrada" | "saida"

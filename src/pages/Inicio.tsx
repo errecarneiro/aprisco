@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button"
 import { useAdmin, useApp, useJanelas, useSalasAtivas } from "@/lib/store"
 import { addDias, brl, DIAS, hoje, idade, isoData, MESES, MESES_LONGOS, parseData, primeiroNome, saudacao } from "@/lib/format"
 import { faixaTexto } from "@/lib/format"
+import { ocorrenciasEntre, textoHorario } from "@/lib/agenda"
 import { mola } from "@/lib/motion"
 import { AvatarCrianca, Cascata, ItemCascata, NumeroAnimado } from "@/components/comum"
 import { cn } from "@/lib/utils"
@@ -23,7 +24,8 @@ export default function Inicio() {
   const ativos = checkins.filter((k) => !k.saida && ids.has(k.criancaId))
   const presentes = ativos.map((k) => criancas.find((c) => c.id === k.criancaId)!)
   const comAlergia = presentes.filter((c) => c.alergias)
-  const proximos = eventos.filter((e) => parseData(e.data) >= h).sort((a, b) => a.data.localeCompare(b.data))
+  // séries que se repetem viram um item por dia
+  const proximos = useMemo(() => ocorrenciasEntre(eventos, h, addDias(h, 60)).map((o) => ({ ...o.evento, data: o.data, id: o.chave })), [eventos, h])
   const inicio30 = isoData(addDias(h, -30))
   const { entradas, saidas } = useMemo(() => {
     const recentes = lancamentos.filter((l) => l.data > inicio30)
@@ -166,7 +168,7 @@ export default function Inicio() {
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="truncate font-semibold">{e.titulo}</div>
-                      <div className="text-xs text-muted-foreground">{DIAS[d.getDay()]} · {e.hora} · {e.local}</div>
+                      <div className="text-xs text-muted-foreground">{DIAS[d.getDay()]} · {textoHorario(e)}{e.local ? ` · ${e.local}` : ""}</div>
                     </div>
                   </div>
                 )
