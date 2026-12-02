@@ -16,14 +16,16 @@ const config: CapacitorConfig = {
     cleartext: false,
   },
   android: {
-    backgroundColor: "#fbf9f4",
+    // mesma cor das aberturas (nativa e do site): nada de piscar entre uma e outra
+    backgroundColor: "#3b3f9c",
   },
   plugins: {
     SplashScreen: {
-      launchShowDuration: 900,
+      launchShowDuration: 3000, // teto; o site esconde antes, assim que a abertura dele aparece
       launchAutoHide: true,
       backgroundColor: "#3b3f9c",
       showSpinner: false,
+      fadeOutDuration: 200,
       androidScaleType: "CENTER_CROP",
     },
     StatusBar: {
