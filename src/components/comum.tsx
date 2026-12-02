@@ -79,7 +79,7 @@ export function Foto({ caminho, nome, cor = "#6366f1", className }: { caminho?: 
 }
 
 /** Envolve um elemento: tocar abre a câmera/galeria e envia a foto */
-export function TrocarFoto({ tipo, id, children, className }: { tipo: "c" | "r"; id: string; children: ReactNode; className?: string }) {
+export function TrocarFoto({ tipo, id, children, className }: { tipo: "c" | "p"; id: string; children: ReactNode; className?: string }) {
   const enviarFoto = useApp((s) => s.enviarFoto)
   const [enviando, setEnviando] = useState(false)
   return (

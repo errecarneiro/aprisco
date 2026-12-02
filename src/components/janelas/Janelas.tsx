@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type ComponentProps, type ReactNode } fro
 import { AnimatePresence, motion, useAnimationControls } from "motion/react"
 import { toast } from "sonner"
 import {
-  ArrowLeftRight, Check, ClipboardList, HandHeart, History, KeyRound, Loader2, Pencil, Phone, ScanLine, Search, Send, ShieldAlert,
+  ArrowLeftRight, Check, ClipboardList, HandHeart, History, KeyRound, Loader2, Pencil, ScanLine, Search, ShieldAlert,
   ShieldCheck, ShieldX, Trash2, TriangleAlert, UserPlus, X,
 } from "lucide-react"
 import { mensagemErro } from "@/lib/supabase"
@@ -13,12 +13,12 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useApp, useJanelas, useSalasAtivas } from "@/lib/store"
-import { faixaTexto, fmtData, fmtDiaIso, fmtHora, hoje, idadeTexto, isoData, primeiroNome, salaDaCrianca, soDigitos } from "@/lib/format"
+import { faixaTexto, fmtData, fmtDiaIso, fmtHora, hoje, idadeTexto, isoData, primeiroNome, salaDaCrianca } from "@/lib/format"
 import { mola } from "@/lib/motion"
 import { cn } from "@/lib/utils"
 import { ROTULO_OCORRENCIA, type Checkin, type Crianca, type Ocorrencia, type Responsavel, type Sala, type TipoOcorrencia } from "@/lib/types"
 import { AlertaAlergia, AvatarCrianca, EtiquetaSeguranca, Foto, TrocarFoto } from "@/components/comum"
-import { JanelaConvite } from "@/components/Convite"
+import { CamposQuemBusca, paraResponsavel, QUEM_BUSCA_VAZIO, ResponsaveisDaFicha, type DadosQuemBusca } from "@/components/QuemBusca"
 import { LeitorQR } from "@/components/LeitorQR"
 
 export function Janelas() {
@@ -33,7 +33,6 @@ export function Janelas() {
 }
 
 const conteudo = "max-h-[92dvh] overflow-y-auto sm:max-w-lg rounded-3xl"
-const PARENTESCOS = ["Mãe", "Pai", "Avó", "Avô", "Tia", "Tio", "Madrinha", "Padrinho", "Outro"]
 
 function VistoAnimado() {
   return (
@@ -47,11 +46,10 @@ function VistoAnimado() {
 
 /** Todas as crianças da mesma família do responsável (mesma conta ou mesmo telefone) */
 export function familiaDe(criancas: Crianca[], responsavelId: string) {
-  const r = criancas.flatMap((c) => c.responsaveis).find((x) => x.id === responsavelId)
+  // o QR da família leva o id da pessoa (mãe, avô...): os filhos são todas as crianças que ela busca
+  const r = criancas.flatMap((c) => c.responsaveis).find((x) => x.pessoaId === responsavelId)
   if (!r) return { responsavel: null, filhos: [] as Crianca[] }
-  const fone = soDigitos(r.telefone)
-  const mesmo = (x: Responsavel) => x.id === r.id || (!!r.usuarioId && x.usuarioId === r.usuarioId) || (fone.length >= 8 && soDigitos(x.telefone) === fone)
-  return { responsavel: r, filhos: criancas.filter((c) => c.responsaveis.some(mesmo)) }
+  return { responsavel: r, filhos: criancas.filter((c) => c.responsaveis.some((x) => x.pessoaId === responsavelId)) }
 }
 
 /* ---------------- Check-in ---------------- */
@@ -486,11 +484,12 @@ function JanelaNovaCrianca() {
   const abrir = useJanelas((s) => s.abrirNovaCrianca)
   const abrirFicha = useJanelas((s) => s.abrirFicha)
   const addCrianca = useApp((s) => s.addCrianca)
-  const [parentesco, setParentesco] = useState("Mãe")
+  const setConviteAoAbrir = useJanelas((s) => s.setConviteAoAbrir)
+  const [quem, setQuem] = useState<DadosQuemBusca>(QUEM_BUSCA_VAZIO)
   const [genero, setGenero] = useState<Crianca["genero"]>("")
   const [salvando, setSalvando] = useState(false)
 
-  useEffect(() => { if (aberta) { setGenero(""); setParentesco("Mãe") } }, [aberta])
+  useEffect(() => { if (aberta) { setGenero(""); setQuem(QUEM_BUSCA_VAZIO) } }, [aberta])
 
   return (
     <Dialog open={aberta} onOpenChange={abrir}>
@@ -515,10 +514,13 @@ function JanelaNovaCrianca() {
                 diagnostico: g("diagnostico"),
                 observacoes: g("observacoes"),
                 salaId: null,
-                responsaveis: [{ nome: g("responsavel"), parentesco, telefone: g("telefone"), email: g("email") || null }],
+                responsaveis: [paraResponsavel(quem)],
               })
               abrir(false)
               toast.success(`${primeiroNome(c.nome)} foi cadastrada. Seja bem-vinda!`)
+              // pediu para mandar o acesso: a ficha já abre com o convite pronto para o WhatsApp
+              const r = c.responsaveis[0]
+              if (quem.acesso && r?.telefone && !r.usuarioId) setConviteAoAbrir({ criancaId: c.id, responsavel: { nome: r.nome, telefone: r.telefone, email: r.email ?? null } })
               abrirFicha(c.id)
             } catch (err) {
               toast.error(mensagemErro(err))
@@ -541,25 +543,11 @@ function JanelaNovaCrianca() {
             <Textarea id="observacoes" name="observacoes" rows={2} placeholder="Remédios, cuidados, o que acalma a criança" className="rounded-xl" />
           </div>
           <div className="rounded-2xl bg-warm p-4">
-            <div className="mb-3 text-sm font-semibold">Responsável principal</div>
-            <div className="grid gap-4 sm:grid-cols-[1fr_150px]">
-              <Campo id="responsavel" rotulo="Nome" required />
-              <div className="grid gap-1.5">
-                <Label>Parentesco</Label>
-                <Select value={parentesco} onValueChange={setParentesco}>
-                  <SelectTrigger className="h-10 w-full rounded-xl bg-background"><SelectValue /></SelectTrigger>
-                  <SelectContent>{PARENTESCOS.map((p) => <SelectItem key={p} value={p}>{p}</SelectItem>)}</SelectContent>
-                </Select>
-              </div>
-            </div>
-            <div className="mt-4 grid gap-4 sm:grid-cols-2">
-              <Campo id="telefone" rotulo="WhatsApp" inputMode="tel" placeholder="(11) 90000-0000" required />
-              <Campo id="email" rotulo="E-mail (opcional)" type="email" placeholder="para ver o código no celular" />
-            </div>
+            <CamposQuemBusca valor={quem} setValor={setQuem} titulo="Quem traz e busca a criança" />
           </div>
           <DialogFooter className="gap-2">
             <Button type="button" variant="outline" className="rounded-xl" onClick={() => abrir(false)}>Cancelar</Button>
-            <Button type="submit" disabled={salvando} className="rounded-xl">{salvando && <Loader2 className="animate-spin" />} Salvar cadastro</Button>
+            <Button type="submit" disabled={salvando || (!quem.pessoaId && quem.nome.trim().length < 2)} className="rounded-xl">{salvando && <Loader2 className="animate-spin" />} Salvar cadastro</Button>
           </DialogFooter>
         </form>
       </DialogContent>
@@ -593,101 +581,6 @@ export function Campo({ id, rotulo, ...props }: { id: string; rotulo: string } &
     <div className="grid gap-1.5">
       <Label htmlFor={id}>{rotulo}</Label>
       <Input id={id} name={id} className="h-10 rounded-xl bg-background" {...props} />
-    </div>
-  )
-}
-
-/* ---------------- Responsáveis na ficha ---------------- */
-function ResponsaveisDaFicha({ crianca }: { crianca: Crianca }) {
-  const addResponsavel = useApp((s) => s.addResponsavel)
-  const [adicionando, setAdicionando] = useState(false)
-  const [salvando, setSalvando] = useState(false)
-  const [parentesco, setParentesco] = useState("Mãe")
-  const [convite, setConvite] = useState<{ aberta: boolean; r?: Responsavel }>({ aberta: false })
-
-  return (
-    <div>
-      <div className="mb-2 flex items-center justify-between">
-        <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Autorizados a buscar</div>
-        {!adicionando && (
-          <Button size="sm" variant="ghost" className="h-8 rounded-xl" onClick={() => setAdicionando(true)}><UserPlus /> Adicionar</Button>
-        )}
-      </div>
-      <div className="flex flex-col divide-y rounded-2xl border">
-        {crianca.responsaveis.map((r) => (
-          <div key={r.id ?? r.nome} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-2.5">
-            {r.id ? (
-              <TrocarFoto tipo="r" id={r.id}><Foto caminho={r.foto} nome={r.nome} cor="#64748b" className="size-11" /></TrocarFoto>
-            ) : (
-              <Foto nome={r.nome} cor="#64748b" />
-            )}
-            <div className="min-w-0 flex-1">
-              <div className="truncate font-medium">{r.nome}</div>
-              <div className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
-                <span>{r.parentesco}</span>
-                <span className="inline-flex select-all items-center gap-1 font-mono"><Phone className="size-3" />{r.telefone}</span>
-              </div>
-            </div>
-            {r.usuarioId ? (
-              <span className="inline-flex items-center gap-1 rounded-full bg-success/12 px-2.5 py-1 text-xs font-semibold text-success"><ShieldCheck className="size-3.5" /> Usa o app</span>
-            ) : r.email ? (
-              <Button size="sm" variant="outline" className="h-8 rounded-xl" onClick={() => setConvite({ aberta: true, r })}><Send /> Convidar</Button>
-            ) : (
-              <span className="text-xs text-muted-foreground">Sem e-mail</span>
-            )}
-          </div>
-        ))}
-        <AnimatePresence>
-          {adicionando && (
-            <motion.form
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: "auto" }}
-              exit={{ opacity: 0, height: 0 }}
-              className="grid gap-3 overflow-hidden bg-warm/60 p-3"
-              onSubmit={async (e) => {
-                e.preventDefault()
-                const f = new FormData(e.currentTarget)
-                const g = (k: string) => String(f.get(k) ?? "").trim()
-                setSalvando(true)
-                try {
-                  await addResponsavel(crianca.id, { nome: g("nr-nome"), parentesco, telefone: g("nr-tel"), email: g("nr-email") || null })
-                  toast.success("Responsável adicionado. Toque na foto para colocar a dele.")
-                  setAdicionando(false)
-                } catch (err) {
-                  toast.error(mensagemErro(err))
-                } finally {
-                  setSalvando(false)
-                }
-              }}
-            >
-              <div className="grid gap-3 sm:grid-cols-[1fr_130px]">
-                <Campo id="nr-nome" rotulo="Nome" required />
-                <div className="grid gap-1.5">
-                  <Label>Parentesco</Label>
-                  <Select value={parentesco} onValueChange={setParentesco}>
-                    <SelectTrigger className="h-10 w-full rounded-xl bg-background"><SelectValue /></SelectTrigger>
-                    <SelectContent>{PARENTESCOS.map((p) => <SelectItem key={p} value={p}>{p}</SelectItem>)}</SelectContent>
-                  </Select>
-                </div>
-              </div>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <Campo id="nr-tel" rotulo="WhatsApp" inputMode="tel" required />
-                <Campo id="nr-email" rotulo="E-mail (para usar o app)" type="email" />
-              </div>
-              <div className="flex justify-end gap-2">
-                <Button type="button" size="sm" variant="ghost" className="rounded-xl" onClick={() => setAdicionando(false)}>Cancelar</Button>
-                <Button type="submit" size="sm" disabled={salvando} className="rounded-xl">{salvando && <Loader2 className="animate-spin" />} Salvar</Button>
-              </div>
-            </motion.form>
-          )}
-        </AnimatePresence>
-      </div>
-      <JanelaConvite
-        aberta={convite.aberta}
-        setAberta={(v) => setConvite((c) => ({ ...c, aberta: v }))}
-        inicial={{ nome: convite.r?.nome, email: convite.r?.email ?? "", telefone: convite.r?.telefone, papel: "responsavel" }}
-        papeis={["responsavel"]}
-      />
     </div>
   )
 }

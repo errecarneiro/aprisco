@@ -9,7 +9,8 @@ import { datasDaSerie, type Ocorrencia as OcorrenciaAgenda } from "./agenda"
 import { CORES } from "./seed"
 import type { Celebracao, Checkin, Crianca, Evento, Igreja, Lancamento, Local, Membro, Ocorrencia, Papel, PapelIgreja, Perfil, Responsavel, ResultadoConvite, Sala, TipoOcorrencia } from "./types"
 
-type LinhaResp = { id: string; nome: string; parentesco: string; telefone: string; email: string | null; usuario_id: string | null; foto: string | null }
+type LinhaPessoa = { id: string; nome: string; telefone: string | null; email: string | null; usuario_id: string | null; foto: string | null }
+type LinhaResp = { id: string; parentesco: string; pessoa: LinhaPessoa }
 type LinhaCrianca = {
   id: string; nome: string; nascimento: string; alergias: string; observacoes: string; cor: string
   genero: Crianca["genero"]; diagnostico: string; foto: string | null; sala_id: string | null; responsaveis: LinhaResp[]
@@ -33,7 +34,9 @@ type LinhaEvento = {
 type LinhaLocal = { id: string; nome: string; descricao: string | null; capacidade: number | null; cor: string; ativo: boolean; ordem: number }
 type LinhaLancamento = { id: string; data: string; descricao: string; categoria: string; tipo: Lancamento["tipo"]; valor: number | string }
 
-const paraResp = (r: LinhaResp): Responsavel => ({ id: r.id, nome: r.nome, parentesco: r.parentesco, telefone: r.telefone, email: r.email, usuarioId: r.usuario_id, foto: r.foto })
+const paraResp = ({ id, parentesco, pessoa: p }: LinhaResp): Responsavel => ({
+  id, pessoaId: p.id, parentesco, nome: p.nome, telefone: p.telefone ?? "", email: p.email, usuarioId: p.usuario_id, foto: p.foto,
+})
 const paraCrianca = (r: LinhaCrianca): Crianca => ({
   id: r.id, nome: r.nome, nascimento: r.nascimento, alergias: r.alergias, observacoes: r.observacoes, cor: r.cor,
   genero: r.genero ?? "", diagnostico: r.diagnostico ?? "", foto: r.foto, salaId: r.sala_id ?? null,
@@ -86,7 +89,7 @@ const paraLocal = (r: LinhaLocal): Local => ({ id: r.id, nome: r.nome, descricao
 const dataDe = (s: string) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d) }
 const paraLancamento = ({ id, data, descricao, categoria, tipo, valor }: LinhaLancamento): Lancamento => ({ id, data, descricao, categoria, tipo, valor: Number(valor) })
 
-const SELECT_CRIANCA = "id, nome, nascimento, alergias, observacoes, cor, genero, diagnostico, foto, sala_id, responsaveis(id, nome, parentesco, telefone, email, usuario_id, foto)"
+const SELECT_CRIANCA = "id, nome, nascimento, alergias, observacoes, cor, genero, diagnostico, foto, sala_id, responsaveis(id, parentesco, pessoa:pessoas(id, nome, telefone, email, usuario_id, foto))"
 const CHAVE_IGREJA = "aprisco-igreja"
 const SELECT_IGREJA = "id, nome, cidade, telefone, endereco, tipos_evento, categorias_entrada, categorias_saida, exigir_celebracao, bloquear_sala_lotada, permitir_saida_manual"
 
@@ -178,7 +181,10 @@ type Estado = {
   reenviarPendentes: () => Promise<void>
 
   addCrianca: (c: Omit<Crianca, "id" | "cor" | "foto">) => Promise<Crianca>
-  addResponsavel: (criancaId: string, r: Responsavel) => Promise<void>
+  /** com pessoaId: liga alguém já cadastrado (ex.: o avô que já busca o irmão); sem: cadastra a pessoa. Devolve o id da pessoa */
+  addResponsavel: (criancaId: string, r: Responsavel) => Promise<string>
+  /** tira a pessoa da lista desta criança (se não busca mais ninguém, sai do cadastro) */
+  removerResponsavel: (criancaId: string, responsavelId: string) => Promise<void>
   fazerCheckin: (criancaId: string, observacao?: string, salaId?: string) => Promise<Checkin>
   fazerSaida: (checkinId: string, codigo: string, retiradoPor: string) => Promise<void>
   /** cria (sem alvo) ou altera um dia / uma série conforme o modo */
@@ -191,7 +197,7 @@ type Estado = {
   addLancamento: (l: Omit<Lancamento, "id">) => Promise<void>
 
   salvarCrianca: (id: string, campos: Partial<Pick<Crianca, "nome" | "nascimento" | "alergias" | "observacoes" | "genero" | "diagnostico" | "salaId">>) => Promise<void>
-  enviarFoto: (tipo: "c" | "r", id: string, arquivo: Blob) => Promise<void>
+  enviarFoto: (tipo: "c" | "p", id: string, arquivo: Blob) => Promise<void>
   abrirCelebracoes: (d: { titulo: string; inicio: string; fim: string; salas: string[] }) => Promise<void>
   salvarIgreja: (campos: Partial<Omit<Igreja, "id">>) => Promise<void>
   salvarSala: (sala: Partial<Sala> & { id?: string }) => Promise<void>
@@ -319,7 +325,7 @@ export const useApp = create<Estado>()((set, get) => {
   async function recarregarCrianca(criancaId: string) {
     const { data, error } = await supabase.from("criancas").select(SELECT_CRIANCA).eq("id", criancaId).single()
     if (error) falhou(error)
-    const atualizada = paraCrianca(data as LinhaCrianca)
+    const atualizada = paraCrianca(data as unknown as LinhaCrianca)
     set((s) => ({ criancas: s.criancas.map((c) => (c.id === criancaId ? atualizada : c)) }))
     await assinarFotos(caminhosDe([atualizada]))
     return atualizada
@@ -328,17 +334,11 @@ export const useApp = create<Estado>()((set, get) => {
   async function carregarMembros() {
     const id = get().igrejaId
     if (!id) return
-    const { data, error } = await supabase.from("membros").select("*").eq("igreja_id", id).order("nome")
+    // com a situação de cada um (já entrou? completou o cadastro? quando entrou por último?)
+    const { data, error } = await supabase.rpc("acessos_da_igreja", { p_igreja: id })
     if (error) falhou(error)
-    const membros = data as Membro[]
-    // fotos de quem já entrou (o administrador enxerga o perfil de quem é da igreja)
-    const ids = membros.map((m) => m.usuario_id).filter((x): x is string => !!x)
-    if (ids.length) {
-      const { data: perfis } = await supabase.from("perfis").select("id, foto").in("id", ids)
-      const foto = new Map((perfis ?? []).map((p: { id: string; foto: string | null }) => [p.id, p.foto]))
-      membros.forEach((m) => { m.foto = m.usuario_id ? foto.get(m.usuario_id) ?? null : null })
-      void assinarFotos(membros.map((m) => m.foto))
-    }
+    const membros = (data ?? []) as Membro[]
+    void assinarFotos(membros.map((m) => m.foto))
     set({ membros })
   }
 
@@ -633,7 +633,7 @@ export const useApp = create<Estado>()((set, get) => {
         const tarefas: PromiseLike<unknown>[] = [
           supabase.from("criancas").select(SELECT_CRIANCA).eq("igreja_id", id).order("nome").then(({ data, error }) => {
             if (error) falhou(error)
-            const criancas = (data as LinhaCrianca[]).map(paraCrianca)
+            const criancas = (data as unknown as LinhaCrianca[]).map(paraCrianca)
             set({ criancas })
             void assinarFotos(caminhosDe(criancas))
           }),
@@ -695,24 +695,38 @@ export const useApp = create<Estado>()((set, get) => {
         .select("id")
         .single()
       if (error) falhou(error)
-      if (c.responsaveis.length) {
-        const { error: e2 } = await supabase.from("responsaveis").insert(
-          c.responsaveis.map((r) => ({ igreja_id: igrejaId, crianca_id: data.id, nome: r.nome, parentesco: r.parentesco, telefone: r.telefone, email: r.email || null })),
-        )
+      for (const r of c.responsaveis) {
+        const { error: e2 } = await supabase.rpc("salvar_responsavel", {
+          p_crianca: data.id, p_parentesco: r.parentesco, p_pessoa: r.pessoaId ?? null,
+          p_nome: r.pessoaId ? null : r.nome, p_telefone: r.pessoaId ? null : r.telefone || null, p_email: r.pessoaId ? null : r.email || null,
+        })
         if (e2) falhou(e2)
       }
       const { data: nova, error: e3 } = await supabase.from("criancas").select(SELECT_CRIANCA).eq("id", data.id).single()
       if (e3) falhou(e3)
-      const crianca = paraCrianca(nova as LinhaCrianca)
+      const crianca = paraCrianca(nova as unknown as LinhaCrianca)
       set((s) => ({ criancas: [...s.criancas, crianca].sort((a, b) => a.nome.localeCompare(b.nome)) }))
       return crianca
     },
 
     addResponsavel: async (criancaId, r) => {
-      const { error } = await supabase.from("responsaveis").insert({
-        igreja_id: igreja(), crianca_id: criancaId, nome: r.nome, parentesco: r.parentesco, telefone: r.telefone, email: r.email || null,
+      const { data, error } = await supabase.rpc("salvar_responsavel", {
+        p_crianca: criancaId, p_parentesco: r.parentesco, p_pessoa: r.pessoaId ?? null,
+        p_nome: r.pessoaId ? null : r.nome, p_telefone: r.pessoaId ? null : r.telefone || null, p_email: r.pessoaId ? null : r.email || null,
       })
       if (error) falhou(error)
+      await recarregarCrianca(criancaId)
+      return data as string
+    },
+
+    removerResponsavel: async (criancaId, responsavelId) => {
+      const { data: foto, error } = await supabase.rpc("remover_responsavel", { p_id: responsavelId })
+      if (error) falhou(error)
+      // a pessoa saiu do cadastro: a foto dela também sai do armazenamento
+      if (typeof foto === "string" && foto) {
+        quieto(supabase.storage.from("fotos").remove([foto]))
+        trocouFoto(foto)
+      }
       await recarregarCrianca(criancaId)
     },
 
@@ -727,12 +741,13 @@ export const useApp = create<Estado>()((set, get) => {
       const caminho = `${igreja()}/${tipo}/${id}.jpg`
       const { error } = await supabase.storage.from("fotos").upload(caminho, arquivo, { upsert: true, contentType: "image/jpeg" })
       if (error) falhou(error)
-      const tabela = tipo === "c" ? "criancas" : "responsaveis"
+      const tabela = tipo === "c" ? "criancas" : "pessoas"
       const { error: e2 } = await supabase.from(tabela).update({ foto: caminho }).eq("id", id)
       if (e2) falhou(e2)
       trocouFoto(caminho)
-      const criancaId = tipo === "c" ? id : get().criancas.find((c) => c.responsaveis.some((r) => r.id === id))?.id
-      if (criancaId) await recarregarCrianca(criancaId)
+      // a foto da pessoa aparece em todas as crianças que ela busca
+      const ids = tipo === "c" ? [id] : get().criancas.filter((c) => c.responsaveis.some((r) => r.pessoaId === id)).map((c) => c.id)
+      await Promise.all(ids.map(recarregarCrianca))
     },
 
     abrirCelebracoes: async ({ titulo, inicio, fim, salas }) => {
@@ -1026,7 +1041,8 @@ export const useApp = create<Estado>()((set, get) => {
     },
 
     removerAcesso: async (membroId) => {
-      const { error } = await supabase.from("membros").delete().eq("id", membroId)
+      // o servidor também apaga a conta do convite que nunca foi usado (não fica lixo)
+      const { error } = await supabase.rpc("remover_acesso", { p_membro: membroId })
       if (error) falhou(error)
       set((s) => ({ membros: s.membros.filter((m) => m.id !== membroId) }))
     },
@@ -1111,6 +1127,9 @@ type Janelas = {
   abrirSaida: (aberta: boolean, checkinId?: string) => void
   abrirNovaCrianca: (v: boolean) => void
   abrirFicha: (id: string | null) => void
+  /** depois de cadastrar a criança com "mandar acesso": a ficha abre já com o convite pronto */
+  conviteAoAbrir: { criancaId: string; responsavel: Pick<Responsavel, "nome" | "telefone" | "email"> } | null
+  setConviteAoAbrir: (v: Janelas["conviteAoAbrir"]) => void
 }
 
 export const useJanelas = create<Janelas>()((set) => ({
@@ -1122,4 +1141,6 @@ export const useJanelas = create<Janelas>()((set) => ({
   abrirSaida: (aberta, checkinId) => set({ saida: { aberta, checkinId } }),
   abrirNovaCrianca: (v) => set({ novaCrianca: v }),
   abrirFicha: (id) => set({ fichaId: id }),
+  conviteAoAbrir: null,
+  setConviteAoAbrir: (v) => set({ conviteAoAbrir: v }),
 }))

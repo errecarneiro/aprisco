@@ -113,7 +113,7 @@ Deno.serve(async (req) => {
       if (meuPapel !== "admin") return resposta({ erro: "Só a administração gera um link de nova senha." }, 403)
       const [{ data: vinculos }, { data: comoPai }] = await Promise.all([
         admin.from("membros").select("igreja_id").eq("usuario_id", conta.id),
-        admin.from("responsaveis").select("igreja_id").eq("usuario_id", conta.id),
+        admin.from("pessoas").select("igreja_id").eq("usuario_id", conta.id),
       ])
       const igrejas = new Set([...(vinculos ?? []), ...(comoPai ?? [])].map((v) => v.igreja_id))
       for (const outra of igrejas) {

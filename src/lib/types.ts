@@ -1,7 +1,12 @@
+/** Quem busca a criança: o laço criança <-> pessoa da família (a mesma pessoa pode buscar vários irmãos) */
 export type Responsavel = {
+  /** id do laço com esta criança */
   id?: string
+  /** a pessoa (mãe, avô...): a mesma em todas as crianças que ela busca */
+  pessoaId?: string
   nome: string
   parentesco: string
+  /** só dígitos (DDD + número); vazio para quem não tem celular */
   telefone: string
   email?: string | null
   /** preenchido quando o responsável já tem conta ativa e vinculada */
@@ -79,6 +84,14 @@ export type Membro = {
   telefone: string | null
   /** foto do perfil da pessoa (quando ela já entrou e cadastrou) */
   foto?: string | null
+  /** já criou a senha e completou o cadastro */
+  cadastro_completo?: boolean
+  /** a conta ainda não tem senha (abriu o convite e parou) */
+  precisa_senha?: boolean
+  /** última vez que entrou no app */
+  ultimo_acesso?: string | null
+  /** crianças que a pessoa busca nesta igreja */
+  criancas?: string[]
 }
 
 export type ResultadoConvite = { status: "ativo" | "pendente" | "convidado" | "nova_senha"; link?: string; login: "email" | "whatsapp" }

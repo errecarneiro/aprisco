@@ -97,7 +97,7 @@ export default function Inicio() {
           </Numero>
         )}
         <Numero icone={<Users />} rotulo="Famílias cadastradas" tom="sun" para="/criancas">
-          <NumeroAnimado valor={new Set(criancas.flatMap((c) => c.responsaveis.map((r) => r.telefone))).size} />
+          <NumeroAnimado valor={new Set(criancas.flatMap((c) => c.responsaveis.map((r) => r.pessoaId))).size} />
         </Numero>
       </div>
 

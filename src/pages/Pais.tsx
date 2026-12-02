@@ -17,14 +17,19 @@ export default function Pais() {
   const { criancas, checkins, eventos, perfil, papel, sessao, ocorrencias, salas } = useApp()
   const [qrGrande, setQrGrande] = useState(false)
   const ehResponsavel = papel === "responsavel"
-  const nomes = useMemo(() => [...new Set(criancas.flatMap((c) => c.responsaveis.map((r) => r.nome)))].sort(), [criancas])
+  // cada pessoa da família uma vez só (a mesma mãe aparece em todos os filhos)
+  const pessoas = useMemo(() => {
+    const m = new Map<string, string>()
+    criancas.forEach((c) => c.responsaveis.forEach((r) => r.pessoaId && m.set(r.pessoaId, r.nome)))
+    return [...m].map(([id, nome]) => ({ id, nome })).sort((a, b) => a.nome.localeCompare(b.nome))
+  }, [criancas])
   const [escolhaFeita, setEscolhido] = useState("")
   // as crianças chegam depois da primeira renderização: escolhe alguém quando a lista aparecer
-  const escolhido = nomes.includes(escolhaFeita) ? escolhaFeita : nomes.includes("Carla Mendes") ? "Carla Mendes" : nomes[0] ?? ""
+  const escolhido = pessoas.some((x) => x.id === escolhaFeita) ? escolhaFeita : pessoas[0]?.id ?? ""
   // Responsável real: o banco já só devolve os filhos dele
-  const pai = ehResponsavel ? perfil?.nome || "" : escolhido
-  const filhos = ehResponsavel ? criancas : criancas.filter((c) => c.responsaveis.some((r) => r.nome === pai))
-  const eu = filhos.flatMap((c) => c.responsaveis).find((r) => (ehResponsavel ? r.usuarioId === sessao?.user.id : r.nome === pai))
+  const pai = ehResponsavel ? perfil?.nome || "" : pessoas.find((x) => x.id === escolhido)?.nome ?? ""
+  const filhos = ehResponsavel ? criancas : criancas.filter((c) => c.responsaveis.some((r) => r.pessoaId === escolhido))
+  const eu = filhos.flatMap((c) => c.responsaveis).find((r) => (ehResponsavel ? r.usuarioId === sessao?.user.id : r.pessoaId === escolhido))
   const h = hoje()
   const proximos = ocorrenciasEntre(eventos, h, addDias(h, 60))
     .filter((o) => o.evento.tipo === "Kids" || o.evento.tipo === "Culto")
@@ -41,7 +46,7 @@ export default function Pais() {
           acoes={
             <Select value={escolhido} onValueChange={setEscolhido}>
               <SelectTrigger className="h-11 w-[220px] rounded-2xl bg-card"><SelectValue /></SelectTrigger>
-              <SelectContent>{nomes.map((n) => <SelectItem key={n} value={n}>Ver como {n}</SelectItem>)}</SelectContent>
+              <SelectContent>{pessoas.map((x) => <SelectItem key={x.id} value={x.id}>Ver como {x.nome}</SelectItem>)}</SelectContent>
             </Select>
           }
         />
@@ -64,7 +69,7 @@ export default function Pais() {
               </div>
             </div>
 
-            {eu?.id && (
+            {eu?.pessoaId && (
               <motion.button
                 layout
                 onClick={() => setQrGrande(!qrGrande)}
@@ -80,13 +85,13 @@ export default function Pais() {
                     <div className="text-xs text-muted-foreground">Mostre na recepção para fazer o check-in rapidinho.</div>
                   </div>
                   <motion.div layout className="rounded-xl bg-white p-1.5 ring-1 ring-neutral-200" animate={{ opacity: qrGrande ? 0 : 1 }}>
-                    <QRCodeSVG value={qrFamilia(eu.id)} size={44} level="M" />
+                    <QRCodeSVG value={qrFamilia(eu.pessoaId)} size={44} level="M" />
                   </motion.div>
                 </motion.div>
                 <AnimatePresence>
                   {qrGrande && (
                     <motion.div initial={{ opacity: 0, scale: 0.8, height: 0 }} animate={{ opacity: 1, scale: 1, height: "auto" }} exit={{ opacity: 0, scale: 0.8, height: 0 }} className="rounded-2xl bg-white p-3">
-                      <QRCodeSVG value={qrFamilia(eu.id)} size={220} level="M" />
+                      <QRCodeSVG value={qrFamilia(eu.pessoaId)} size={220} level="M" />
                     </motion.div>
                   )}
                 </AnimatePresence>
@@ -99,7 +104,7 @@ export default function Pais() {
               <div className="flex flex-col items-center gap-2 rounded-3xl border bg-card p-6 text-center">
                 <HeartHandshake className="size-8 text-primary" />
                 <div className="font-semibold">Nenhuma criança vinculada ainda</div>
-                <p className="text-sm text-muted-foreground">Peça à equipe do ministério infantil para colocar o seu e-mail na ficha do seu filho. Depois disso ele aparece aqui.</p>
+                <p className="text-sm text-muted-foreground">Peça à equipe do ministério infantil para colocar o seu WhatsApp na ficha do seu filho. Depois disso ele aparece aqui.</p>
               </div>
             )}
             {filhos.map((c, i) => {

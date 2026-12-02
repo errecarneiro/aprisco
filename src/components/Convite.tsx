@@ -24,7 +24,14 @@ export const DESCRICAO_PAPEL: Record<PapelIgreja, string> = {
 type Inicial = { nome?: string; email?: string; telefone?: string; papel?: PapelIgreja; novaSenha?: boolean }
 
 /** Janela para dar acesso a alguém e mandar o link de convite */
-export function JanelaConvite({ aberta, setAberta, inicial, papeis }: { aberta: boolean; setAberta: (v: boolean) => void; inicial?: Inicial; papeis: PapelIgreja[] }) {
+export function JanelaConvite({ aberta, setAberta, inicial, papeis, gerarJa }: {
+  aberta: boolean
+  setAberta: (v: boolean) => void
+  inicial?: Inicial
+  papeis: PapelIgreja[]
+  /** já sabe nome e número (ex.: veio da ficha da criança): gera o convite na hora, sem formulário */
+  gerarJa?: boolean
+}) {
   const convidar = useApp((s) => s.convidar)
   const igreja = useIgrejaAtual()
   const [papel, setPapel] = useState<PapelIgreja>(inicial?.papel ?? papeis[papeis.length - 1])
@@ -43,8 +50,21 @@ export function JanelaConvite({ aberta, setAberta, inicial, papeis }: { aberta: 
     setTelefone(inicial?.telefone ? mascararTelefone(telBr(inicial.telefone) ?? inicial.telefone) : "")
     setEmail(inicial?.email && !inicial.email.endsWith("@whatsapp.invalid") ? inicial.email : "")
     setMostrarEmail(!!inicial?.email && !inicial.email.endsWith("@whatsapp.invalid"))
+    if (gerarJa && inicial?.nome && (telBr(inicial.telefone) || inicial.email)) void gerar(inicial.nome, inicial.email ?? "", inicial.telefone ?? "", inicial.papel ?? papeis[papeis.length - 1])
     // só ao abrir: "inicial" é um objeto novo a cada render de quem chama
   }, [aberta]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function gerar(nome: string, mail: string, tel: string, cargo: PapelIgreja) {
+    setEnviando(true)
+    try {
+      const r = await convidar({ nome, email: mail, telefone: tel, papel: cargo, novaSenha: inicial?.novaSenha })
+      setResultado({ ...r, nome, telefone: tel })
+    } catch (err) {
+      toast.error(mensagemErro(err))
+    } finally {
+      setEnviando(false)
+    }
+  }
 
   const primeiro = resultado?.nome.split(" ")[0] || ""
   const comoEntrar = resultado?.login === "whatsapp" ? `o seu número ${fmtTelefone(resultado.telefone)}` : "o seu e-mail"
@@ -77,15 +97,7 @@ export function JanelaConvite({ aberta, setAberta, inicial, papeis }: { aberta: 
                   const mail = email.trim()
                   if (!telefone.trim() && !mail) return void toast.error("Informe o WhatsApp ou o e-mail da pessoa.")
                   if (telefone.trim() && !telBr(telefone)) return void toast.error("WhatsApp incompleto. Use DDD + número.")
-                  setEnviando(true)
-                  try {
-                    const r = await convidar({ nome, email: mail, telefone, papel, novaSenha: inicial?.novaSenha })
-                    setResultado({ ...r, nome, telefone })
-                  } catch (err) {
-                    toast.error(mensagemErro(err))
-                  } finally {
-                    setEnviando(false)
-                  }
+                  await gerar(nome, mail, telefone, papel)
                 }}
               >
                 <Campo id="cv-nome" rotulo="Nome" defaultValue={inicial?.nome} required placeholder="Como a pessoa é chamada" />
