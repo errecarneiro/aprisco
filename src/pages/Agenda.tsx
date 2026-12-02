@@ -6,7 +6,8 @@ import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { useApp } from "@/lib/store"
+import { useApp, useEquipe } from "@/lib/store"
+import { mensagemErro } from "@/lib/supabase"
 import { DIAS, hoje, isoData, MESES, MESES_LONGOS, parseData } from "@/lib/format"
 import { mola } from "@/lib/motion"
 import { TIPOS_EVENTO, type TipoEvento } from "@/lib/types"
@@ -24,6 +25,7 @@ const COR_TIPO: Record<TipoEvento, string> = {
 
 export default function Agenda() {
   const { eventos, inscrever } = useApp()
+  const equipe = useEquipe()
   const [novo, setNovo] = useState(false)
   const [tipo, setTipo] = useState<TipoEvento | "Todos">("Todos")
   const h = hoje()
@@ -43,7 +45,7 @@ export default function Agenda() {
 
   return (
     <div className="flex flex-col gap-6">
-      <CabecalhoPagina titulo="Agenda" descricao="Cultos, ensaios e eventos da igreja" acoes={<Button onClick={() => setNovo(true)} className="h-11 rounded-2xl px-5"><CalendarPlus /> Novo evento</Button>} />
+      <CabecalhoPagina titulo="Agenda" descricao="Cultos, ensaios e eventos da igreja" acoes={equipe && <Button onClick={() => setNovo(true)} className="h-11 rounded-2xl px-5"><CalendarPlus /> Novo evento</Button>} />
 
       <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
         {(["Todos", ...TIPOS_EVENTO] as const).map((t) => (
@@ -92,9 +94,9 @@ export default function Agenda() {
                                 <motion.div className={cn("h-full rounded-full", lotado ? "bg-destructive" : pct > 80 ? "bg-warning" : "bg-primary")} initial={{ width: 0 }} animate={{ width: `${pct}%` }} transition={{ duration: 0.9, delay: 0.2 + i * 0.06, ease: [0.22, 1, 0.36, 1] }} />
                               </div>
                             </div>
-                            {!lotado && (
+                            {!lotado && equipe && (
                               <motion.div whileTap={{ scale: 0.9 }}>
-                                <Button size="sm" variant="outline" className="rounded-xl" onClick={() => { inscrever(e.id); toast.success("Inscrição adicionada") }}><Plus /> Inscrever</Button>
+                                <Button size="sm" variant="outline" className="rounded-xl" onClick={async () => { try { await inscrever(e.id); toast.success("Inscrição adicionada") } catch (err) { toast.error(mensagemErro(err)) } }}><Plus /> Inscrever</Button>
                               </motion.div>
                             )}
                           </div>
@@ -129,13 +131,17 @@ function NovoEvento({ aberto, setAberto }: { aberto: boolean; setAberto: (v: boo
         </DialogHeader>
         <form
           className="grid gap-4"
-          onSubmit={(ev) => {
+          onSubmit={async (ev) => {
             ev.preventDefault()
             const f = new FormData(ev.currentTarget)
             const g = (k: string) => String(f.get(k) ?? "").trim()
-            addEvento({ titulo: g("titulo"), data: g("data"), hora: g("hora"), local: g("local") || "Templo", tipo, vagas: Number(g("vagas")) || 0 })
-            setAberto(false)
-            toast.success("Evento criado")
+            try {
+              await addEvento({ titulo: g("titulo"), data: g("data"), hora: g("hora"), local: g("local") || "Templo", tipo, vagas: Number(g("vagas")) || 0 })
+              setAberto(false)
+              toast.success("Evento criado")
+            } catch (err) {
+              toast.error(mensagemErro(err))
+            }
           }}
         >
           <Campo id="titulo" rotulo="Nome do evento" placeholder="Ex.: Retiro de jovens" required />

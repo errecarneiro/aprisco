@@ -1,22 +1,31 @@
 import { useState } from "react"
 import { NavLink, useLocation, useOutlet } from "react-router-dom"
 import { AnimatePresence, motion } from "motion/react"
-import { CalendarDays, HandHeart, House, QrCode, Smartphone, Users, Wallet } from "lucide-react"
+import { CalendarDays, House, LogOut, QrCode, ShieldCheck, Smartphone, Users, Wallet, type LucideIcon } from "lucide-react"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { cn } from "@/lib/utils"
 import { mola, pagina } from "@/lib/motion"
+import { iniciais } from "@/lib/format"
 import { useApp, useJanelas } from "@/lib/store"
+import type { Papel } from "@/lib/types"
 import { Janelas } from "@/components/janelas/Janelas"
 
-const NAV = [
-  { to: "/", rotulo: "Início", icone: House },
-  { to: "/criancas", rotulo: "Crianças", icone: Users },
-  { to: "/checkin", rotulo: "Check-in", icone: QrCode },
-  { to: "/agenda", rotulo: "Agenda", icone: CalendarDays },
-  { to: "/financeiro", rotulo: "Financeiro", icone: Wallet },
-  { to: "/pais", rotulo: "Área dos pais", icone: Smartphone },
+type ItemNav = { to: string; rotulo: string; curto?: string; icone: LucideIcon; papeis: Papel[] }
+
+const NAV: ItemNav[] = [
+  { to: "/", rotulo: "Início", icone: House, papeis: ["admin", "equipe"] },
+  { to: "/criancas", rotulo: "Crianças", icone: Users, papeis: ["admin", "equipe"] },
+  { to: "/checkin", rotulo: "Check-in", icone: QrCode, papeis: ["admin", "equipe"] },
+  { to: "/pais", rotulo: "Meus filhos", icone: Smartphone, papeis: ["responsavel"] },
+  { to: "/agenda", rotulo: "Agenda", icone: CalendarDays, papeis: ["admin", "equipe", "responsavel"] },
+  { to: "/financeiro", rotulo: "Financeiro", curto: "Caixa", icone: Wallet, papeis: ["admin"] },
+  { to: "/pais", rotulo: "Área dos pais", icone: Smartphone, papeis: ["admin", "equipe"] },
+  { to: "/equipe", rotulo: "Equipe", icone: ShieldCheck, papeis: ["admin"] },
 ]
 
-function Logo({ compacto }: { compacto?: boolean }) {
+const ROTULO_PAPEL: Record<Papel, string> = { admin: "Administração", equipe: "Equipe", responsavel: "Responsável" }
+
+function Logo() {
   return (
     <div className="flex items-center gap-3">
       <motion.div
@@ -29,11 +38,39 @@ function Logo({ compacto }: { compacto?: boolean }) {
           <path d="M12.5 24v-5h7v5" fill="none" stroke="var(--sun)" strokeWidth="2.6" strokeLinejoin="round" />
         </svg>
       </motion.div>
-      <div className={cn(compacto && "hidden sm:block")}>
+      <div>
         <div className="font-display text-lg font-extrabold leading-none">Aprisco</div>
         <div className="mt-0.5 text-xs text-muted-foreground">Igreja Batista Esperança</div>
       </div>
     </div>
+  )
+}
+
+function MenuUsuario({ alinhar = "end", completo }: { alinhar?: "start" | "end"; completo?: boolean }) {
+  const { perfil, sessao, sair } = useApp()
+  const nome = perfil?.nome || sessao?.user.email || ""
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger className={cn("flex items-center gap-3 rounded-2xl text-left outline-none focus-visible:ring-2 focus-visible:ring-ring", completo && "w-full p-2 hover:bg-sidebar-accent")}>
+        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-warm font-display text-sm font-bold">{iniciais(nome)}</span>
+        {completo && (
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-sm font-semibold">{nome}</span>
+            <span className="block text-xs text-muted-foreground">{perfil && ROTULO_PAPEL[perfil.papel]}</span>
+          </span>
+        )}
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align={alinhar} className="w-56 rounded-xl">
+        <DropdownMenuLabel>
+          <div className="truncate">{nome}</div>
+          <div className="truncate text-xs font-normal text-muted-foreground">{sessao?.user.email}</div>
+        </DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onClick={() => void sair()} className="text-destructive focus:text-destructive">
+          <LogOut /> Sair
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }
 
@@ -46,8 +83,27 @@ function RotaCongelada() {
 
 export function AppShell() {
   const { pathname } = useLocation()
+  const papel = useApp((s) => s.perfil?.papel ?? "responsavel")
   const presentes = useApp((s) => s.checkins.filter((k) => !k.saida).length)
   const abrirCheckin = useJanelas((s) => s.abrirCheckin)
+  const equipe = papel !== "responsavel"
+
+  const itens = NAV.filter((n) => n.papeis.includes(papel))
+  // Barra inferior do celular: no máximo 4 itens + botão central de check-in para a equipe
+  const abas = equipe ? itens.filter((n) => ["/", "/criancas", "/agenda", "/financeiro"].includes(n.to)) : itens
+  const metade = Math.ceil(abas.length / 2)
+
+  const Aba = ({ to, rotulo, curto, icone: Icone }: ItemNav) => (
+    <NavLink key={to} to={to} end={to === "/"} className="flex justify-center">
+      {({ isActive }) => (
+        <motion.div whileTap={{ scale: 0.88 }} className={cn("relative flex flex-col items-center gap-1 px-3 py-1.5 text-[11px] font-semibold", isActive ? "text-primary" : "text-muted-foreground")}>
+          {isActive && <motion.span layoutId="aba-ativa" transition={mola} className="absolute inset-0 rounded-xl bg-primary/10" />}
+          <Icone className="relative size-[22px]" />
+          <span className="relative">{curto ?? rotulo}</span>
+        </motion.div>
+      )}
+    </NavLink>
+  )
 
   return (
     <div className="min-h-dvh md:grid md:grid-cols-[264px_1fr]">
@@ -55,8 +111,8 @@ export function AppShell() {
       <aside className="sticky top-0 hidden h-dvh flex-col gap-8 border-r bg-sidebar px-4 py-6 md:flex">
         <div className="px-2"><Logo /></div>
         <nav className="flex flex-col gap-1">
-          {NAV.map(({ to, rotulo, icone: Icone }) => (
-            <NavLink key={to} to={to} end={to === "/"} className="relative rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          {itens.map(({ to, rotulo, icone: Icone }) => (
+            <NavLink key={to + rotulo} to={to} end={to === "/"} className="relative rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring">
               {({ isActive }) => (
                 <div className={cn("relative flex items-center gap-3 px-3 py-2.5 text-sm font-medium transition-colors", isActive ? "text-primary-foreground" : "text-muted-foreground hover:text-foreground")}>
                   {isActive && <motion.span layoutId="nav-ativo" transition={mola} className="absolute inset-0 rounded-xl bg-primary shadow-md shadow-primary/25" />}
@@ -70,10 +126,8 @@ export function AppShell() {
             </NavLink>
           ))}
         </nav>
-        <div className="mt-auto rounded-2xl bg-warm p-4">
-          <HandHeart className="mb-2 size-5 text-sun-foreground dark:text-sun" />
-          <div className="text-sm font-semibold">Protótipo em teste</div>
-          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">Os dados são de exemplo e ficam salvos só neste aparelho.</p>
+        <div className="mt-auto border-t pt-4">
+          <MenuUsuario alinhar="start" completo />
         </div>
       </aside>
 
@@ -82,9 +136,14 @@ export function AppShell() {
         <header className="pt-safe sticky top-0 z-30 border-b bg-background/80 backdrop-blur-xl md:hidden">
           <div className="flex h-16 items-center justify-between px-4">
             <Logo />
-            <NavLink to="/pais" className="grid size-10 place-items-center rounded-xl border bg-card text-muted-foreground" aria-label="Área dos pais">
-              <Smartphone className="size-5" />
-            </NavLink>
+            <div className="flex items-center gap-2">
+              {equipe && (
+                <NavLink to="/pais" className="grid size-10 place-items-center rounded-xl border bg-card text-muted-foreground" aria-label="Área dos pais">
+                  <Smartphone className="size-5" />
+                </NavLink>
+              )}
+              <MenuUsuario />
+            </div>
           </div>
         </header>
 
@@ -99,36 +158,26 @@ export function AppShell() {
 
       {/* Barra de abas (celular) */}
       <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t bg-card/90 backdrop-blur-xl md:hidden">
-        <div className="grid h-[68px] grid-cols-5 items-center px-2">
-          {NAV.filter((n) => n.to !== "/pais").map(({ to, rotulo, icone: Icone }) =>
-            to === "/checkin" ? (
-              <div key={to} className="flex justify-center">
-                <motion.button
-                  whileTap={{ scale: 0.9 }}
-                  transition={mola}
-                  onClick={() => abrirCheckin(true)}
-                  className="-mt-7 grid size-14 place-items-center rounded-2xl bg-primary text-primary-foreground shadow-lg shadow-primary/35 ring-4 ring-background"
-                  aria-label="Fazer check-in"
-                >
-                  <QrCode className="size-6" />
-                </motion.button>
-              </div>
-            ) : (
-              <NavLink key={to} to={to} end={to === "/"} className="flex justify-center">
-                {({ isActive }) => (
-                  <motion.div whileTap={{ scale: 0.88 }} className={cn("relative flex flex-col items-center gap-1 px-3 py-1.5 text-[11px] font-semibold", isActive ? "text-primary" : "text-muted-foreground")}>
-                    {isActive && <motion.span layoutId="aba-ativa" transition={mola} className="absolute inset-0 rounded-xl bg-primary/10" />}
-                    <Icone className="relative size-[22px]" />
-                    <span className="relative">{rotulo === "Financeiro" ? "Caixa" : rotulo}</span>
-                  </motion.div>
-                )}
-              </NavLink>
-            ),
+        <div className="grid h-[68px] items-center px-2" style={{ gridTemplateColumns: `repeat(${abas.length + (equipe ? 1 : 0)}, minmax(0, 1fr))` }}>
+          {abas.slice(0, equipe ? metade : abas.length).map((a) => <Aba key={a.to} {...a} />)}
+          {equipe && (
+            <div className="flex justify-center">
+              <motion.button
+                whileTap={{ scale: 0.9 }}
+                transition={mola}
+                onClick={() => abrirCheckin(true)}
+                className="-mt-7 grid size-14 place-items-center rounded-2xl bg-primary text-primary-foreground shadow-lg shadow-primary/35 ring-4 ring-background"
+                aria-label="Fazer check-in"
+              >
+                <QrCode className="size-6" />
+              </motion.button>
+            </div>
           )}
+          {equipe && abas.slice(metade).map((a) => <Aba key={a.to} {...a} />)}
         </div>
       </nav>
 
-      <Janelas />
+      {equipe && <Janelas />}
     </div>
   )
 }

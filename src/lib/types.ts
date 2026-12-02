@@ -4,6 +4,16 @@ export type Responsavel = {
   nome: string
   parentesco: string
   telefone: string
+  email?: string | null
+}
+
+export type Papel = "admin" | "equipe" | "responsavel"
+
+export type Perfil = {
+  id: string
+  nome: string
+  email: string | null
+  papel: Papel
 }
 
 export type Crianca = {

@@ -2,7 +2,17 @@
 
 App de gestão da igreja: cadastro de crianças, check-in e saída seguros com QR code e código de retirada, agenda de eventos, financeiro e área dos pais.
 
-> Fase atual: **protótipo com dados de exemplo**. Os dados ficam salvos no navegador do aparelho (localStorage). Ainda não há login nem banco de dados compartilhado.
+> Dados no **Supabase** (projeto `aprisco`, região São Paulo) com login e regras de segurança por linha. Hospedagem no **Vercel**: cada envio para `main` publica automaticamente.
+
+## Acessos
+
+- **Administração**: tudo, inclusive financeiro e a tela Equipe. A primeira conta criada vira administradora.
+- **Equipe**: crianças, check-in, saída e agenda.
+- **Responsável**: vê só os próprios filhos e o código de retirada. O vínculo é feito pelo e-mail cadastrado na ficha da criança, depois que o e-mail da conta é confirmado.
+
+A saída é validada no banco (`fazer_saida`): sem o código certo, a entrega não é registrada.
+
+Variáveis em `.env.local` (não vai para o Git): `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY`.
 
 ## Rodar no computador
 
@@ -31,7 +41,7 @@ Abra http://localhost:5173. Para testar no celular na mesma rede Wi-Fi, use o en
 
 ## Próximos passos
 
-1. Supabase: banco de dados, login da equipe e login dos pais
+1. Remover os dados de exemplo antes do uso real
 2. Leitura do QR pela câmera na saída
 3. Impressão de etiquetas
 4. Avisos para os pais pelo WhatsApp

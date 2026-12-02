@@ -3,15 +3,17 @@ import { Link } from "react-router-dom"
 import { motion } from "motion/react"
 import { ArrowRight, Baby, Cake, CalendarDays, LogOut, QrCode, TriangleAlert, Users, Wallet } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { useApp, useJanelas } from "@/lib/store"
+import { useAdmin, useApp, useJanelas } from "@/lib/store"
 import { addDias, brl, DIAS, FAIXA_ETARIA, hoje, idade, isoData, MESES, MESES_LONGOS, parseData, primeiroNome, SALAS, saudacao } from "@/lib/format"
 import { mola } from "@/lib/motion"
-import { AvatarCrianca, Cascata, ItemCascata, NumeroAnimado, SeloExemplo } from "@/components/comum"
+import { AvatarCrianca, Cascata, ItemCascata, NumeroAnimado } from "@/components/comum"
 import { cn } from "@/lib/utils"
 
 export default function Inicio() {
   const { criancas, checkins, eventos, lancamentos } = useApp()
   const { abrirCheckin, abrirSaida, abrirFicha } = useJanelas()
+  const admin = useAdmin()
+  const nome = useApp((s) => s.perfil?.nome)
   const h = hoje()
 
   const ativos = checkins.filter((k) => !k.saida)
@@ -37,9 +39,8 @@ export default function Inicio() {
           <motion.div aria-hidden className="pointer-events-none absolute -bottom-24 left-1/3 size-64 rounded-full bg-white/10 blur-3xl" animate={{ x: [0, 30, 0] }} transition={{ duration: 10, repeat: Infinity, ease: "easeInOut" }} />
           <div className="relative flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
             <div>
-              <SeloExemplo />
               <p className="text-sm font-medium opacity-80">{DIAS[h.getDay()]}, {h.getDate()} de {MESES_LONGOS[h.getMonth()].toLowerCase()}</p>
-              <h1 className="mt-1 text-3xl font-extrabold md:text-4xl">{saudacao()}, equipe!</h1>
+              <h1 className="mt-1 text-3xl font-extrabold md:text-4xl">{saudacao()}, {nome ? primeiroNome(nome) : "equipe"}!</h1>
               <p className="mt-2 max-w-md text-[15px] opacity-85">
                 {ativos.length > 0 ? (
                   <>Hoje temos <b className="font-semibold"><NumeroAnimado valor={ativos.length} /> crianças</b> sendo cuidadas nas salas. Que culto abençoado!</>
@@ -73,9 +74,15 @@ export default function Inicio() {
         <Numero icone={<TriangleAlert />} rotulo="Com alergia presentes" tom={comAlergia.length ? "destructive" : "muted"}>
           <NumeroAnimado valor={comAlergia.length} />
         </Numero>
-        <Numero icone={<Wallet />} rotulo="Saldo dos últimos 30 dias" tom="primary" para="/financeiro">
-          <NumeroAnimado valor={entradas - saidas} formato={(n) => brl(n).replace(/,\d\d$/, "")} className="text-[1.35rem] md:text-2xl" />
-        </Numero>
+        {admin ? (
+          <Numero icone={<Wallet />} rotulo="Saldo dos últimos 30 dias" tom="primary" para="/financeiro">
+            <NumeroAnimado valor={entradas - saidas} formato={(n) => brl(n).replace(/,\d\d$/, "")} className="text-[1.35rem] md:text-2xl" />
+          </Numero>
+        ) : (
+          <Numero icone={<CalendarDays />} rotulo="Eventos nos próximos 30 dias" tom="primary" para="/agenda">
+            <NumeroAnimado valor={proximos.filter((e) => parseData(e.data) <= addDias(h, 30)).length} />
+          </Numero>
+        )}
         <Numero icone={<Users />} rotulo="Famílias cadastradas" tom="sun" para="/criancas">
           <NumeroAnimado valor={new Set(criancas.flatMap((c) => c.responsaveis.map((r) => r.telefone))).size} />
         </Numero>

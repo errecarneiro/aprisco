@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState, type ComponentProps } from "react"
 import { AnimatePresence, motion, useAnimationControls } from "motion/react"
 import { toast } from "sonner"
-import { Check, Phone, Search, ShieldCheck, ShieldX, UserPlus } from "lucide-react"
+import { Check, Loader2, Phone, Search, ShieldCheck, ShieldX, UserPlus } from "lucide-react"
+import { mensagemErro } from "@/lib/supabase"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -45,8 +46,9 @@ function JanelaCheckin() {
   const { criancas, checkins, fazerCheckin } = useApp()
   const [busca, setBusca] = useState("")
   const [feito, setFeito] = useState<Checkin | null>(null)
+  const [ocupado, setOcupado] = useState<string | null>(null)
 
-  useEffect(() => { if (aberta) { setBusca(""); setFeito(null) } }, [aberta])
+  useEffect(() => { if (aberta) { setBusca(""); setFeito(null); setOcupado(null) } }, [aberta])
 
   const dentro = useMemo(() => new Set(checkins.filter((k) => !k.saida).map((k) => k.criancaId)), [checkins])
   const lista = useMemo(() => {
@@ -83,19 +85,27 @@ function JanelaCheckin() {
                       animate={{ opacity: 1, y: 0, transition: { delay: Math.min(i * 0.03, 0.3) } }}
                       exit={{ opacity: 0, scale: 0.96 }}
                       whileTap={{ scale: 0.98 }}
-                      onClick={() => {
-                        const k = fazerCheckin(c.id)
-                        setFeito(k)
-                        toast.success(`${primeiroNome(c.nome)} está no ${k.sala}`)
+                      disabled={!!ocupado}
+                      onClick={async () => {
+                        setOcupado(c.id)
+                        try {
+                          const k = await fazerCheckin(c.id)
+                          setFeito(k)
+                          toast.success(`${primeiroNome(c.nome)} está no ${k.sala}`)
+                        } catch (e) {
+                          toast.error(mensagemErro(e))
+                        } finally {
+                          setOcupado(null)
+                        }
                       }}
-                      className="flex items-center gap-3 rounded-2xl px-2 py-2.5 text-left transition-colors hover:bg-accent"
+                      className="flex items-center gap-3 rounded-2xl px-2 py-2.5 text-left transition-colors hover:bg-accent disabled:opacity-60"
                     >
                       <AvatarCrianca crianca={c} />
                       <div className="min-w-0 flex-1">
                         <div className="truncate font-semibold">{c.nome}</div>
                         <div className="text-sm text-muted-foreground">{idade(c.nascimento)} anos → {salaPorIdade(idade(c.nascimento))}</div>
                       </div>
-                      <AlertaAlergia crianca={c} compacto />
+                      {ocupado === c.id ? <Loader2 className="size-5 animate-spin text-primary" /> : <AlertaAlergia crianca={c} compacto />}
                     </motion.button>
                   ))}
                 </AnimatePresence>
@@ -138,9 +148,10 @@ function JanelaSaida() {
   const { criancas, checkins, fazerSaida } = useApp()
   const [codigo, setCodigo] = useState("")
   const [quem, setQuem] = useState("")
+  const [enviando, setEnviando] = useState(false)
   const tremer = useAnimationControls()
 
-  useEffect(() => { if (aberta) { setCodigo(""); setQuem("") } }, [aberta])
+  useEffect(() => { if (aberta) { setCodigo(""); setQuem(""); setEnviando(false) } }, [aberta])
 
   const ativo = codigo.length === 4 ? checkins.find((k) => !k.saida && k.codigo === codigo) : undefined
   const outraCrianca = ativo && checkinId && ativo.id !== checkinId
@@ -223,13 +234,21 @@ function JanelaSaida() {
               <Button
                 size="lg"
                 className="rounded-xl bg-success text-white hover:bg-success/90"
-                onClick={() => {
-                  fazerSaida(ativo.id, quem)
-                  abrir(false)
-                  toast.success(`${primeiroNome(crianca.nome)} foi entregue a ${quem}`)
+                disabled={enviando}
+                onClick={async () => {
+                  setEnviando(true)
+                  try {
+                    await fazerSaida(ativo.id, codigo, quem)
+                    abrir(false)
+                    toast.success(`${primeiroNome(crianca.nome)} foi entregue a ${quem}`)
+                  } catch (e) {
+                    toast.error(mensagemErro(e))
+                  } finally {
+                    setEnviando(false)
+                  }
                 }}
               >
-                <Check /> Confirmar entrega
+                {enviando ? <Loader2 className="animate-spin" /> : <Check />} Confirmar entrega
               </Button>
             </motion.div>
           )}
@@ -246,6 +265,7 @@ function JanelaNovaCrianca() {
   const abrirFicha = useJanelas((s) => s.abrirFicha)
   const addCrianca = useApp((s) => s.addCrianca)
   const [parentesco, setParentesco] = useState("Mãe")
+  const [salvando, setSalvando] = useState(false)
 
   return (
     <Dialog open={aberta} onOpenChange={abrir}>
@@ -256,20 +276,27 @@ function JanelaNovaCrianca() {
         </DialogHeader>
         <form
           className="grid gap-4"
-          onSubmit={(e) => {
+          onSubmit={async (e) => {
             e.preventDefault()
             const f = new FormData(e.currentTarget)
             const g = (k: string) => String(f.get(k) ?? "").trim()
-            const c = addCrianca({
-              nome: g("nome"),
-              nascimento: g("nascimento"),
-              alergias: g("alergias"),
-              observacoes: g("observacoes"),
-              responsaveis: [{ nome: g("responsavel"), parentesco, telefone: g("telefone") }],
-            })
-            abrir(false)
-            toast.success(`${primeiroNome(c.nome)} foi cadastrada. Bem-vinda!`)
-            abrirFicha(c.id)
+            setSalvando(true)
+            try {
+              const c = await addCrianca({
+                nome: g("nome"),
+                nascimento: g("nascimento"),
+                alergias: g("alergias"),
+                observacoes: g("observacoes"),
+                responsaveis: [{ nome: g("responsavel"), parentesco, telefone: g("telefone"), email: g("email") || null }],
+              })
+              abrir(false)
+              toast.success(`${primeiroNome(c.nome)} foi cadastrada. Seja bem-vinda!`)
+              abrirFicha(c.id)
+            } catch (err) {
+              toast.error(mensagemErro(err))
+            } finally {
+              setSalvando(false)
+            }
           }}
         >
           <Campo id="nome" rotulo="Nome completo" required />
@@ -295,11 +322,14 @@ function JanelaNovaCrianca() {
                 </Select>
               </div>
             </div>
-            <div className="mt-4"><Campo id="telefone" rotulo="WhatsApp" inputMode="tel" placeholder="(11) 90000-0000" required /></div>
+            <div className="mt-4 grid gap-4 sm:grid-cols-2">
+              <Campo id="telefone" rotulo="WhatsApp" inputMode="tel" placeholder="(11) 90000-0000" required />
+              <Campo id="email" rotulo="E-mail (opcional)" type="email" placeholder="para ver o código no celular" />
+            </div>
           </div>
           <DialogFooter className="gap-2">
             <Button type="button" variant="outline" className="rounded-xl" onClick={() => abrir(false)}>Cancelar</Button>
-            <Button type="submit" className="rounded-xl">Salvar cadastro</Button>
+            <Button type="submit" disabled={salvando} className="rounded-xl">{salvando && <Loader2 className="animate-spin" />} Salvar cadastro</Button>
           </DialogFooter>
         </form>
       </DialogContent>
@@ -377,7 +407,19 @@ function JanelaFicha() {
               {ativo ? (
                 <Button className="rounded-xl" onClick={() => { abrirFicha(null); abrirSaida(true, ativo.id) }}>Fazer saída</Button>
               ) : (
-                <Button className="rounded-xl" onClick={() => { const k = fazerCheckin(c.id); toast.success(`${primeiroNome(c.nome)} está no ${k.sala} · código ${k.codigo}`) }}>Fazer check-in</Button>
+                <Button
+                  className="rounded-xl"
+                  onClick={async () => {
+                    try {
+                      const k = await fazerCheckin(c.id)
+                      toast.success(`${primeiroNome(c.nome)} está no ${k.sala} · código ${k.codigo}`)
+                    } catch (e) {
+                      toast.error(mensagemErro(e))
+                    }
+                  }}
+                >
+                  Fazer check-in
+                </Button>
               )}
             </DialogFooter>
           </motion.div>

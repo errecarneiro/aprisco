@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useApp } from "@/lib/store"
+import { mensagemErro } from "@/lib/supabase"
 import { brl, fmtDiaMes, hoje, isoData, MESES_LONGOS } from "@/lib/format"
 import { mola } from "@/lib/motion"
 import { CATEGORIAS, type TipoLancamento } from "@/lib/types"
@@ -157,14 +158,18 @@ function NovoLancamento({ aberto, setAberto, aoSalvar }: { aberto: boolean; setA
         </DialogHeader>
         <form
           className="grid gap-4"
-          onSubmit={(ev) => {
+          onSubmit={async (ev) => {
             ev.preventDefault()
             const f = new FormData(ev.currentTarget)
             const data = String(f.get("data"))
-            addLancamento({ tipo, categoria, data, descricao: String(f.get("descricao")).trim(), valor: Math.round(Number(f.get("valor")) * 100) / 100 })
-            aoSalvar(data)
-            setAberto(false)
-            toast.success(tipo === "entrada" ? "Entrada registrada" : "Despesa registrada")
+            try {
+              await addLancamento({ tipo, categoria, data, descricao: String(f.get("descricao")).trim(), valor: Math.round(Number(f.get("valor")) * 100) / 100 })
+              aoSalvar(data)
+              setAberto(false)
+              toast.success(tipo === "entrada" ? "Entrada registrada" : "Despesa registrada")
+            } catch (err) {
+              toast.error(mensagemErro(err))
+            }
           }}
         >
           <div className="grid grid-cols-2 rounded-2xl bg-muted p-1">

@@ -8,32 +8,37 @@ import { mola } from "@/lib/motion"
 import { AvatarCrianca, CabecalhoPagina, EtiquetaSeguranca, SeloExemplo } from "@/components/comum"
 
 export default function Pais() {
-  const { criancas, checkins, eventos } = useApp()
+  const { criancas, checkins, eventos, perfil } = useApp()
+  const ehResponsavel = perfil?.papel === "responsavel"
   const nomes = useMemo(() => [...new Set(criancas.flatMap((c) => c.responsaveis.map((r) => r.nome)))].sort(), [criancas])
-  const [pai, setPai] = useState(nomes.includes("Carla Mendes") ? "Carla Mendes" : nomes[0])
-  const filhos = criancas.filter((c) => c.responsaveis.some((r) => r.nome === pai))
+  const [escolhido, setEscolhido] = useState(nomes.includes("Carla Mendes") ? "Carla Mendes" : nomes[0] ?? "")
+  // Responsável real: o banco já só devolve os filhos dele
+  const pai = ehResponsavel ? perfil?.nome || "" : escolhido
+  const filhos = ehResponsavel ? criancas : criancas.filter((c) => c.responsaveis.some((r) => r.nome === pai))
   const h = hoje()
   const proximos = eventos.filter((e) => parseData(e.data) >= h && (e.tipo === "Kids" || e.tipo === "Culto")).sort((a, b) => a.data.localeCompare(b.data)).slice(0, 3)
 
   return (
     <div className="flex flex-col gap-6">
-      <CabecalhoPagina
-        selo={<SeloExemplo>Simulação do celular dos pais</SeloExemplo>}
-        titulo="Área dos pais"
-        descricao="É isso que o responsável vê no próprio celular."
-        acoes={
-          <Select value={pai} onValueChange={setPai}>
-            <SelectTrigger className="h-11 w-[220px] rounded-2xl bg-card"><SelectValue /></SelectTrigger>
-            <SelectContent>{nomes.map((n) => <SelectItem key={n} value={n}>Ver como {n}</SelectItem>)}</SelectContent>
-          </Select>
-        }
-      />
+      {!ehResponsavel && (
+        <CabecalhoPagina
+          selo={<SeloExemplo>Simulação do celular dos pais</SeloExemplo>}
+          titulo="Área dos pais"
+          descricao="É isso que o responsável vê no próprio celular."
+          acoes={
+            <Select value={escolhido} onValueChange={setEscolhido}>
+              <SelectTrigger className="h-11 w-[220px] rounded-2xl bg-card"><SelectValue /></SelectTrigger>
+              <SelectContent>{nomes.map((n) => <SelectItem key={n} value={n}>Ver como {n}</SelectItem>)}</SelectContent>
+            </Select>
+          }
+        />
+      )}
 
-      {/* Moldura de celular */}
-      <div className="mx-auto w-full max-w-[400px] rounded-[44px] border-[10px] border-foreground/90 bg-background p-1 shadow-2xl shadow-primary/15 md:mt-2">
-        <div className="mx-auto mb-1 mt-1 h-5 w-28 rounded-full bg-foreground/90" />
+      {/* Moldura de celular (só na simulação da equipe) */}
+      <div className={ehResponsavel ? "mx-auto w-full max-w-[460px]" : "mx-auto w-full max-w-[400px] rounded-[44px] border-[10px] border-foreground/90 bg-background p-1 shadow-2xl shadow-primary/15 md:mt-2"}>
+        {!ehResponsavel && <div className="mx-auto mb-1 mt-1 h-5 w-28 rounded-full bg-foreground/90" />}
         <AnimatePresence mode="wait">
-          <motion.div key={pai} initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -24 }} transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }} className="flex max-h-[720px] flex-col gap-4 overflow-y-auto rounded-[32px] p-3">
+          <motion.div key={pai} initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -24 }} transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }} className={ehResponsavel ? "flex flex-col gap-4" : "flex max-h-[720px] flex-col gap-4 overflow-y-auto rounded-[32px] p-3"}>
             <div className="relative overflow-clip rounded-3xl bg-hero p-5 text-hero-foreground">
               <motion.div aria-hidden className="absolute -right-10 -top-10 size-40 rounded-full bg-sun/35 blur-2xl" animate={{ scale: [1, 1.15, 1] }} transition={{ duration: 6, repeat: Infinity }} />
               <div className="relative flex items-start justify-between">
@@ -46,6 +51,13 @@ export default function Pais() {
               </div>
             </div>
 
+            {filhos.length === 0 && (
+              <div className="flex flex-col items-center gap-2 rounded-3xl border bg-card p-6 text-center">
+                <HeartHandshake className="size-8 text-primary" />
+                <div className="font-semibold">Nenhuma criança vinculada ainda</div>
+                <p className="text-sm text-muted-foreground">Peça à equipe do ministério infantil para colocar o seu e-mail na ficha do seu filho. Depois disso ele aparece aqui.</p>
+              </div>
+            )}
             {filhos.map((c, i) => {
               const k = checkins.find((x) => x.criancaId === c.id && !x.saida)
               return (
